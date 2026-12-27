@@ -41,6 +41,8 @@ object Prefs {
     private fun store(context: Context) = context.getSharedPreferences("powerplan", Context.MODE_PRIVATE)
     fun isSetUp(context: Context) = store(context).getBoolean("setup", false)
     fun setUp(context: Context, done: Boolean) = store(context).edit().putBoolean("setup", done).apply()
+    fun tileOffered(context: Context) = store(context).getBoolean("tile", false)
+    fun tileOffered(context: Context, done: Boolean) = store(context).edit().putBoolean("tile", done).apply()
 }
 
 object EngineCheck {

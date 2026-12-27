@@ -183,6 +183,12 @@ class MainActivity : Activity() {
         page?.returned()
         clock.post(tick)
         if (demo == null) Notes.clear(this)
+        offerTileOnce()
+    }
+
+    /** Once, and only when nothing else is on screen. It stays available under Settings. */
+    fun offerTileOnce() {
+        if (demo == null && overlay == null && Prefs.isSetUp(this) && !Prefs.tileOffered(this)) SaverTile.offer(this)
     }
 
     override fun onPause() {

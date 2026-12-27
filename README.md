@@ -51,6 +51,8 @@ Every release is signed with the same key. Its certificate's SHA-256 is:
 
 There's nothing you have to do. PowerPlan picks a setting whenever you open a game.
 
+- **Now** shows whether it's saving, and lists what it did and when: settings per game, Wi-Fi off and back on, and so on.
+- **The Quick Settings tile** shows the same from inside a game. Tap it to turn saving on or off.
 - **Test** compares four settings while you play for 5 minutes, then keeps the longest-lasting one that stays smooth.
 - **Sleep** shows what each sleep used.
 - **Games** lets you choose a setting for an emulator yourself.
@@ -59,6 +61,8 @@ There's nothing you have to do. PowerPlan picks a setting whenever you open a ga
 Leave GammaOS's own Performance tile on Normal. If you change it during a game, PowerPlan leaves the clocks alone until your next game.
 
 Don't use another sleep manager alongside PowerPlan. Both would switch Wi-Fi.
+
+It has no permanent notification. GammaOS closes apps when you leave them, which would remove it. The part that saves power runs separately and keeps going.
 
 ## Removing it
 

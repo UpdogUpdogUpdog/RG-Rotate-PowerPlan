@@ -2,6 +2,9 @@
 
 ## 1.0.1
 
+- Quick Settings tile that shows whether power is being saved and with which setting, and turns it on or off
+- Activity list on the Now tab: when a game got its setting, and when Wi-Fi, Bluetooth and scanning went off and came back
+- Turns Wi-Fi off in a game as well if you unplug the charger after starting it
 - Notices when Magisk is blocking PowerPlan, opens Magisk's Superuser list for you and checks again when you come back
 - Warns you before Magisk's timed prompt appears
 - The "Battery test finished" notification arrives even after GammaOS has fully closed the app, and so do engine updates

@@ -35,6 +35,9 @@ data class Sleep(
         }
 }
 
+/** Something the engine did, in plain words. */
+data class Event(val day: String, val time: String, val text: String)
+
 /** What the engine last wrote to its status file. Pure text parsing, so it is tested without a device. */
 class Status(
     val values: Map<String, String>,
@@ -46,6 +49,8 @@ class Status(
     val measured: Map<String, String>,
     /** Every game the engine has met, with the profile it started in. */
     val seen: Map<String, String>,
+    /** What it did lately, newest first. */
+    val events: List<Event>,
 ) {
     val running get() = values["running"] == "1"
     val mode get() = values["mode"] ?: "auto"
@@ -56,6 +61,10 @@ class Status(
     val testStage get() = values["test"].orEmpty()
     val version get() = values["version"].orEmpty()
     val startsAtBoot get() = values["boot"] == "ok"
+
+    /** The game on screen and its profile, or null in menus. */
+    val playing: Pair<String, String>?
+        get() = values["active"]?.split(' ')?.takeIf { it.size == 2 && it[0] in PROFILES && it[1] in seen }?.let { it[1] to it[0] }
     val cutOut get() = (values["strikes"]?.toIntOrNull() ?: 0) >= 3
     val uptime get() = values["uptime"]?.toLongOrNull() ?: -1L
     val capacity get() = number("BATTERY_MAH", 1900)
@@ -103,7 +112,29 @@ class Status(
             return Status(
                 values, sections["sleep"].orEmpty().mapNotNull(::sleep).reversed(),
                 tests(sections["test"].orEmpty()), chosen, measured, seen,
+                sections["events"].orEmpty().mapNotNull { event(it, seen.keys) }.reversed(),
             )
+        }
+
+        private val STAMP = Regex("""^(\d\d-\d\d) (\d\d:\d\d):\d\d (.+)$""")
+
+        private fun event(line: String, games: Set<String>): Event? {
+            val (day, time, what) = STAMP.find(line)?.destructured ?: return null
+            val key = what.substringBefore(' ').trimEnd(':')
+            val text = when {
+                " -> " in what && key !in games -> return null // a permission box or a menu
+                " -> " in what -> "${Names.game(key)}: ${Names.profile(what.substringAfter(" -> ").substringBefore(' '))} setting"
+                what.endsWith("Wi-Fi off while playing") -> "Wi-Fi off while playing"
+                what == "Wi-Fi back on" -> what
+                what.startsWith("sleep: off: ") -> "Asleep: ${what.substringAfter("off: ")} off"
+                what.startsWith("sleep: on: ") -> "Awake: ${what.substringAfter("on: ")} back on"
+                what.startsWith("start ") -> "PowerPlan started"
+                what.startsWith("off: ") -> "Saving turned off"
+                what.endsWith("stepping up") -> "${Names.game(key)} got more power"
+                what == "test: finished" -> "Battery test finished"
+                else -> return null
+            }
+            return Event(day, time, text)
         }
 
         private fun sleep(line: String): Sleep? {

@@ -5,6 +5,9 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
+import java.time.LocalDate
+import java.time.MonthDay
+import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 
 private const val FIT = ViewGroup.LayoutParams.WRAP_CONTENT
@@ -78,32 +81,43 @@ class NowPage(app: MainActivity) : Page(app) {
             unit.say("being used right now")
             draw.say("Test a game to see hours")
         }
-        val next = when {
-            !alive -> "fix"
-            left == null -> "test"
-            else -> "game:" + left.second.game + left.second.best
-        }
+        val latest = status?.events?.firstOrNull()
+        val next = if (alive) "event:$latest" else "fix"
         if (next != shown) {
             shown = next
             val hadFocus = advice.hasFocus()
             advice.removeAllViews()
-            advice.addView(adviceRow(alive, left?.second))
+            advice.addView(lastRow(alive, latest))
             if (hadFocus) advice.getChildAt(0).requestFocus()
         }
     }
 
-    private fun adviceRow(alive: Boolean, test: Test?): View {
-        if (!alive) return kit.row("Start PowerPlan again", "The part that saves power has stopped") {
-            app.openOverlay(SetupPage(app))
-        }
-        if (test == null) return kit.row("Find your best setting", "Takes 5 minutes of play") { app.openTab(1) }
-        val best = test.readings.firstOrNull { it.profile == test.best }
-        val full = test.readings.firstOrNull { it.profile == "heavy" }
-        val gain = if (best != null && full != null) ((full.milliamps.toFloat() / best.milliamps - 1) * 100).roundToInt() else 0
-        return kit.row(
-            "${Names.game(test.game)} runs on ${Names.profile(test.best)}",
-            if (gain > 0) "$gain% longer than with no limits" else "Tap to test another game",
-        ) { app.openTab(1) }
+    private fun lastRow(alive: Boolean, latest: Event?): View = when {
+        !alive -> kit.row("Start PowerPlan again", "The part that saves power has stopped") { app.openOverlay(SetupPage(app)) }
+        latest == null -> kit.row("What it's doing", "Play something and it shows up here") { app.openOverlay(ActivityPage(app)) }
+        else -> kit.row(latest.text, "${latest.moment()}  ·  See everything it did") { app.openOverlay(ActivityPage(app)) }
+    }
+}
+
+private fun Event.moment(): String {
+    val today = LocalDate.now()
+    val date = runCatching { MonthDay.parse("--$day") }.getOrNull()
+    return if (date == null || date == MonthDay.from(today)) time else "${date.format(DateTimeFormatter.ofPattern("MMM d"))}, $time"
+}
+
+/** The engine's own diary, so that nobody has to take it on trust. */
+class ActivityPage(app: MainActivity) : ListPage(app) {
+    override fun build(): View {
+        val page = super.build() as LinearLayout
+        page.addView(kit.button("Back", primary = false) { app.closeOverlay() }, kit.place(top = 6))
+        return page
+    }
+
+    override fun refresh(status: Status?) {
+        val events = status?.events.orEmpty()
+        heading.say(if (events.isEmpty()) "Nothing yet" else "What PowerPlan did")
+        note.say("Wi-Fi and Bluetooth are left alone while charging.")
+        fill(events) { events.map { event -> kit.row(event.text, end = kit.text(event.moment(), 14, Palette.MUTED)) { } } }
     }
 }
 
@@ -330,6 +344,7 @@ class SettingsPage(app: MainActivity) : ListPage(app) {
         note.say("The defaults suit most people.")
         fill("rows") {
             SWITCHES.map { (name, title, detail) -> switch(name, title, detail) } + listOf(
+                kit.row("Quick Settings tile", "Shows that it's saving, wherever you are") { SaverTile.offer(app) },
                 kit.row("Check everything works", "Tests each control PowerPlan uses") { app.openOverlay(CheckPage(app)) },
                 kit.row("Share a report", "For asking someone for help") { app.openOverlay(ReportPage(app)) },
                 kit.row("Run setup again", "Version ${BuildConfig.VERSION_NAME}") { app.openOverlay(SetupPage(app)) },
@@ -412,7 +427,11 @@ class ReportPage(app: MainActivity) : Page(app) {
 
     override fun refresh(status: Status?) {
         if (done) return
-        val text = Mailbox.read(app, "report") ?: return
+        val text = Mailbox.read(app, "report") ?: run {
+            if (app.engineAlive() || app.stillChecking()) return
+            // Nobody is there to write one, so send what it last said.
+            "PowerPlan ${BuildConfig.VERSION_NAME}: the engine did not answer.\n\nLast status:\n${Mailbox.read(app, "status")}"
+        }
         done = true
         title.say("The report is ready")
         app.share(text)

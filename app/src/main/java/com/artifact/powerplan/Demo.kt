@@ -11,6 +11,7 @@ object Demo {
             tab >= 0 -> app.openTab(tab)
             name == "empty" -> app.openTab(1)
             name == "choose" -> app.openOverlay(ChooseProfile(app, "core:mgba", null))
+            name == "activity" -> app.openOverlay(ActivityPage(app))
             name == "detail" -> app.openOverlay(SleepDetail(app, Status.parse(SAMPLE).sleeps[0]))
             name == "done" || name == "replaced" -> SetupPage(app, SetupPage.Stage.WORKING).let {
                 app.openOverlay(it)
@@ -69,6 +70,13 @@ core:gambatte -> light
 core:mgba -> light
 core:snes9x -> light
 pkg:org.ppsspp.ppsspp -> heavy
+[events]
+12-26 23:31:02 sleep: off: Wi-Fi, Bluetooth, scanning
+12-27 10:01:40 sleep: on: Wi-Fi, Bluetooth, scanning
+12-27 10:02:15 core:mgba -> light (A55 1536, A75 1228, GPU 614 MHz)
+12-27 10:02:36 core:mgba: Wi-Fi off while playing
+12-27 10:06:58 test: finished
+12-27 10:07:20 Wi-Fi back on
 [end]
 """
 }

@@ -76,4 +76,22 @@ class StatusTest {
         assertEquals(false, Magisk.isMagisk("su: invalid uid/gid '-v'"))
         assertEquals(false, Magisk.isMagisk(""))
     }
+
+    @Check fun tellsWhatHappened() {
+        assertEquals(
+            listOf(
+                "Wi-Fi back on", "Battery test finished", "Wi-Fi off while playing", "mGBA: Light setting",
+                "Awake: Wi-Fi, Bluetooth, scanning back on", "Asleep: Wi-Fi, Bluetooth, scanning off",
+            ), status.events.map { it.text }
+        )
+        assertEquals(Event("12-27", "10:07", "Wi-Fi back on"), status.events.first())
+        val box = "[events]\n12-27 13:40:00 pkg:com.android.permissioncontroller -> heavy (A55 2002, A75 2002, GPU 850 MHz)\n[end]"
+        assertTrue(Status.parse(box).events.isEmpty())
+    }
+
+    @Check fun knowsWhatIsPlaying() {
+        assertNull(status.playing)
+        val inGame = Status.parse(Demo.SAMPLE.replace("active=ui pkg:com.artifact.powerplan", "active=light core:mgba"))
+        assertEquals("core:mgba" to "light", inGame.playing)
+    }
 }

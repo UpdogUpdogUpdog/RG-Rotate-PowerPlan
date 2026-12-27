@@ -392,11 +392,14 @@ setting_on() { case $(settings get global "$1" 2>/dev/null) in 1|2) return 0 ;; 
 # settings across a reboot; only what was on before is switched back on.
 wake_restore() {
   [ -e "$H/run/doze" ] && { cmd deviceidle unforce >/dev/null 2>&1; rm -f "${H:?}/run/doze"; }
-  [ -e "$H/wifi_off" ] && { svc wifi enable >/dev/null 2>&1; rm -f "${H:?}/wifi_off"; }
-  [ -e "$H/bt_off" ] && { svc bluetooth enable >/dev/null 2>&1; rm -f "${H:?}/bt_off"; }
+  _back=
+  [ -e "$H/wifi_off" ] && { svc wifi enable >/dev/null 2>&1; rm -f "${H:?}/wifi_off"; _back=", Wi-Fi"; }
+  [ -e "$H/bt_off" ] && { svc bluetooth enable >/dev/null 2>&1; rm -f "${H:?}/bt_off"; _back="$_back, Bluetooth"; }
+  _scan=
   for _k in wifi_scan_always_enabled ble_scan_always_enabled; do
-    [ -e "$H/$_k" ] && { settings put global $_k 1 >/dev/null 2>&1; rm -f "${H:?}/${_k:?}"; }
+    [ -e "$H/$_k" ] && { settings put global $_k 1 >/dev/null 2>&1; rm -f "${H:?}/${_k:?}"; _scan=", scanning"; }
   done
+  _back=$_back$_scan; [ -n "$_back" ] && log "sleep: on: ${_back#, }"
   return 0
 }
 
@@ -411,13 +414,15 @@ force_doze() {
 }
 
 quiet_down() {
-  if [ "$WIFI_OFF_IN_SLEEP" = 1 ] && setting_on wifi_on; then : > "$H/wifi_off"; svc wifi disable >/dev/null 2>&1; fi
-  if [ "$BT_OFF_IN_SLEEP" = 1 ] && setting_on bluetooth_on; then : > "$H/bt_off"; svc bluetooth disable >/dev/null 2>&1; fi
+  _cut=; _scan=
+  if [ "$WIFI_OFF_IN_SLEEP" = 1 ] && setting_on wifi_on; then : > "$H/wifi_off"; svc wifi disable >/dev/null 2>&1; _cut=", Wi-Fi"; fi
+  if [ "$BT_OFF_IN_SLEEP" = 1 ] && setting_on bluetooth_on; then : > "$H/bt_off"; svc bluetooth disable >/dev/null 2>&1; _cut="$_cut, Bluetooth"; fi
   if [ "$SCAN_OFF_IN_SLEEP" = 1 ]; then
     for _k in wifi_scan_always_enabled ble_scan_always_enabled; do
-      setting_on $_k && { : > "$H/$_k"; settings put global $_k 0 >/dev/null 2>&1; }
+      setting_on $_k && { : > "$H/$_k"; settings put global $_k 0 >/dev/null 2>&1; _scan=", scanning"; }
     done
   fi
+  _cut=$_cut$_scan; [ -n "$_cut" ] && log "sleep: off: ${_cut#, }"
   [ "$FORCE_DOZE" = 1 ] && force_doze
   if [ "$LOW_CLOCKS_IN_SLEEP" = 1 ] && [ "$MODE" != off ] && [ "$yield" = 0 ] && [ "$snapped" = 1 ]; then
     apply sleep; : > "$H/run/retake"
@@ -564,7 +569,7 @@ daemon() {
     if [ "$MODE" = auto ] && [ "$up" = 0 ] && [ "$ACTIVE" != "$PROFILE" ]; then take "$PROFILE"; fi
 
     # Short waits both ways, so a quick look at the launcher does not cycle the radio.
-    if [ "$GAME" = 1 ]; then ingame=$((ingame + 1)); outgame=0; [ "$ingame" = 7 ] && wifi_game_off
+    if [ "$GAME" = 1 ]; then ingame=$((ingame + 1)); outgame=0; [ $((ingame % 20)) = 7 ] && wifi_game_off   # again now and then, for when it was charging before
     else outgame=$((outgame + 1)); ingame=0; [ "$outgame" = 4 ] && wifi_game_on; fi
 
     if [ "$yield" = 0 ] && [ $((tick % 3)) = 0 ]; then
@@ -830,6 +835,7 @@ dump() {
       case $_k in pkg:*) lookup "$_k" && [ "$PROFILE" = ui ] && continue ;; esac   # menus are not games
       echo "$_k $_r"
     done | head -n 40
+  echo "[events]"; grep -hE ' (start [0-9]|off: clocks|sleep: (off|on): |test: finished$|Wi-Fi back on$)| -> (light2|light|mid|heavy) |: Wi-Fi off while playing$|, stepping up$' "$H/powerplan.log" 2>/dev/null | tail -n 40
   echo "[end]"
 }
 
@@ -979,7 +985,7 @@ takeover() {
     for _f in profiles learned compare.txt sleep.log; do
       [ -s "$_o/$_f" ] && [ ! -s "$H/$_f" ] && cp "$_o/$_f" "$H/$_f"
     done
-    ( H=$_o; wake_restore; forget_session )   # Wi-Fi, Bluetooth, scanning and forced sleep, if it left any changed
+    ( H=$_o; log() { :; }; wake_restore; forget_session )   # Wi-Fi, Bluetooth, scanning and forced sleep, if it left any changed
     for _f in config mode strikes profiles learned learned.n compare.txt compare.shown sleep.log rbat.log; do
       rm -f "${_o:?}/${_f:?}"
     done

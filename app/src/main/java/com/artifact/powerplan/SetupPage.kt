@@ -323,6 +323,7 @@ class SetupPage(app: MainActivity, private val preview: Stage? = null) : Page(ap
         fun finish() {
             app.openTab(0)
             if (results["boot"] != "ok") app.askToNotify() // for the reminder to start Shizuku after a restart
+            else app.offerTileOnce()
         }
         when {
             results["chip"] == "other" -> {

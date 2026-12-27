@@ -18,7 +18,7 @@ shot() { adb exec-out screencap -p > "out/$1.png"; }
 page() { adb shell am start -W -S -n $PKG/.MainActivity --es demo "$1" >/dev/null; sleep 2; shot "$2"; }
 
 page now 01-now; page test 02-test; page sleep 03-sleep; page games 04-games; page settings 05-settings
-page empty 06-test-empty; page choose 07-choose; page detail 08-sleep-detail
+page empty 06-test-empty; page choose 07-choose; page detail 08-sleep-detail; page activity 09-activity
 n=10
 for s in welcome looking magisk no_root install wifi developer wireless start allow connecting not_enough question working; do
   page $s "$n-setup-$s"; n=$((n + 1))
@@ -99,7 +99,7 @@ grep -q '^engine=ok' out/install.txt && ok "engine starts" || bad "engine did no
 grep -q '^uid=0' out/install.txt && ok "runs as root" || bad "not root"
 grep -q '^doze=ok' out/install.txt && ok "doze reachable" || bad "doze"
 grep -q '^radio=ok' out/install.txt && ok "radio settings reachable" || bad "radio"
-adb shell "mkdir -p /data/data/$PKG/shared_prefs; echo '<map><boolean name=\"setup\" value=\"true\" /></map>' > /data/data/$PKG/shared_prefs/powerplan.xml; chown -R \$(stat -c %u:%g /data/data/$PKG) /data/data/$PKG/shared_prefs; restorecon -R /data/data/$PKG"
+adb shell "mkdir -p /data/data/$PKG/shared_prefs; echo '<map><boolean name=\"setup\" value=\"true\" /><boolean name=\"tile\" value=\"true\" /></map>' > /data/data/$PKG/shared_prefs/powerplan.xml; chown -R \$(stat -c %u:%g /data/data/$PKG) /data/data/$PKG/shared_prefs; restorecon -R /data/data/$PKG"
 adb shell am start -W -S -n $PKG/.MainActivity >/dev/null; sleep 14; shot 50-live-now
 adb shell "cat /data/data/$PKG/files/status" > out/status.txt
 grep -q '^running=1' out/status.txt && ok "engine answers the app" || bad "no status"
@@ -118,6 +118,13 @@ adb shell cat $E/powerplan.log > out/engine.log
 adb install -r app-debug.apk >/dev/null; sleep 20
 adb shell cat $E/powerplan.log | grep -q "updating the engine" && ok "an app update updates the engine" || bad "engine not updated with the app"
 adb shell cat $E/powerplan.log | tail -3
+# The Quick Settings tile, with the app fully closed as GammaOS leaves it
+adb shell cmd statusbar add-tile $PKG/.SaverTile; adb shell am force-stop $PKG; adb shell input keyevent KEYCODE_HOME; sleep 2
+adb shell cmd statusbar expand-settings; sleep 9; shot 54-tile-on
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml | grep -q "PowerPlan. Saving power" && ok "the tile shows that it is saving" || bad "tile: $(adb shell cat /sdcard/ui.xml | grep -o 'PowerPlan[^\"]*' | head -3 | tr '\n' ' ')"
+adb shell cmd statusbar click-tile $PKG/.SaverTile; sleep 7; shot 55-tile-off; adb shell cat $E/mode | grep -q off && ok "the tile turns it off" || bad "tile off"
+adb shell cmd statusbar click-tile $PKG/.SaverTile; sleep 7; adb shell cat $E/mode | grep -q auto && ok "the tile turns it on" || bad "tile on"
+adb shell cmd statusbar collapse; adb shell cmd statusbar remove-tile $PKG/.SaverTile
 # The same when the app was fully closed first, as GammaOS does. Android then tells the app nothing about its update.
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
 adb shell am force-stop $PKG; sleep 1; adb shell "sh $E/bin/powerplan.sh notify"; sleep 9
@@ -171,7 +178,7 @@ P
 [ -n "$at" ] && adb shell input tap $at; sleep 3; shot 64-magisk-allowed
 adb shell am start -W -n $PKG/.MainActivity >/dev/null; sleep 8; shot 65-magisk-back
 tap "No, turn it off while I play" 10 && ok "carries on by itself after coming back" || bad "did not carry on"
-sleep 30; shot 66-magisk-done
+sleep 30; shot 66-magisk-done; tap "Done"; sleep 5; shot 67-tile-offer; tap "Add tile" 5 && ok "offers its tile after setup" || bad "tile not offered"; sleep 3; shot 68-now
 adb shell cat $E/powerplan.log | tee out/via-magisk.txt | tail -3; grep -q "start 1" out/via-magisk.txt && ok "engine installed through Magisk" || bad "engine not installed through Magisk"
 adb shell "ls /data/adb/service.d/powerplan.sh" 2>&1 | grep -q "No such" && bad "no boot script" || ok "Magisk will start it at boot"
 adb logcat -d -s AndroidRuntime:E > out/crashes.txt; cat out/crashes-before.txt >> out/crashes.txt; grep -q "$PKG" out/crashes.txt && bad "the app crashed" || ok "no crashes"
