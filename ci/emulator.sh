@@ -23,7 +23,7 @@ n=10
 for s in welcome looking no_root install wifi developer wireless start allow connecting not_enough question working; do
   page $s "$n-setup-$s"; n=$((n + 1))
 done
-page done "$n-setup-done"
+page done "$n-setup-done"; page replaced "$((n + 1))-setup-replaced"
 
 # The controller: R1 to the next tab, D-pad to a row, and the highlight must be visible.
 page now 30-pad-start
@@ -76,7 +76,25 @@ adb root; sleep 3; adb wait-for-device
 E=/data/adb/powerplan
 adb shell "mkdir -p $E/bin"
 adb push app/src/main/assets/engine/powerplan.sh app/src/main/assets/engine/profiles.default $E/bin/ >/dev/null
+# A stand-in for the older Magisk module, running and with settings changed, that setup has to clear away.
+cat > out/rbat.sh <<'X'
+H=/data/adb/rotate-battery; echo $$ > $H/run/pid
+trap 'echo stopped > /data/local/tmp/old-stopped; rm -f $H/run/pid; exit 0' TERM
+while :; do sleep 1; done
+X
+OLD=/data/adb/modules/rotate-battery
+adb shell "mkdir -p $OLD /data/adb/rotate-battery/run; echo 'core:mgba light' > /data/adb/rotate-battery/learned; : > /data/adb/rotate-battery/wifi_scan_always_enabled; settings put global wifi_scan_always_enabled 0; echo 'exit 1' > $OLD/uninstall.sh; : > $OLD/service.sh"
+adb push out/rbat.sh $OLD/rbat.sh >/dev/null; rm out/rbat.sh
+adb shell "nohup sh $OLD/rbat.sh daemon >/dev/null 2>&1 &"; sleep 2
+adb shell "pgrep -f $OLD/rbat.sh" | grep -q . && ok "stand-in for the old module runs" || bad "stand-in did not start"
 adb shell "sh $E/bin/powerplan.sh install" | tee out/install.txt
+grep -q '^old=removed' out/install.txt && ok "old module reported as removed" || bad "old module not reported"
+adb shell "pgrep -f $OLD/rbat.sh" | grep -q . && bad "old module still running" || ok "old module stopped"
+adb shell cat /data/local/tmp/old-stopped | grep -q stopped && ok "it was asked to stop, not killed" || bad "old module was killed"
+adb shell "ls /data/adb/rotate-battery" 2>&1 | grep -q "No such file" && ok "its data is gone" || bad "old data left"
+adb shell "ls $OLD" | sort | tr -d '\r' | tr '\n' ' ' | grep -q '^disable remove $' && ok "Magisk will drop it, with no uninstall script" || bad "module folder: $(adb shell ls $OLD | tr '\n' ' ')"
+adb shell settings get global wifi_scan_always_enabled | grep -q 1 && ok "its settings are undone" || bad "scan setting not restored"
+adb shell cat $E/learned | grep -q "core:mgba light" && ok "what it learned is kept" || bad "learned settings lost"
 grep -q '^engine=ok' out/install.txt && ok "engine starts" || bad "engine did not start"
 grep -q '^uid=0' out/install.txt && ok "runs as root" || bad "not root"
 grep -q '^doze=ok' out/install.txt && ok "doze reachable" || bad "doze"

@@ -926,23 +926,58 @@ set_rule() { # key profile|auto
   mkdir -p "$H/run"; : > "$H/run/retake"; echo ok
 }
 
-# The Magisk module this app grew out of. Two engines would fight over the same clocks.
+# The Rotate Battery module this app grew out of. Two engines would fight over the same clocks, so it
+# is stopped, its settings are put back and its files are deleted. Magisk drops the empty module at the
+# next restart. Its uninstall script goes first: that waits for a boot which Magisk is itself holding up.
 old_module() {
-  if [ -d "$OLD/modules/rotate-battery" ] && [ ! -e "$OLD/modules/rotate-battery/disable" ] &&
-     [ ! -e "$OLD/modules/rotate-battery/remove" ]; then echo active; else echo none; fi
+  for _d in modules modules_update; do
+    _m=$OLD/$_d/rotate-battery
+    [ -d "$_m" ] && [ ! -e "$_m/disable" ] && [ ! -e "$_m/remove" ] && { echo active; return 0; }
+  done
+  echo none
+}
+old_pids() {
+  PIDS=$(pgrep -f "$OLD/modules/rotate-battery/rbat.sh" 2>/dev/null)
+  rd "$OLD/rotate-battery/run/pid" && grep -q rbat "/proc/$_V/cmdline" 2>/dev/null && PIDS="$PIDS $_V"
+  [ -n "${PIDS# }" ]
+}
+stop_old() { # asks first, because the old engine then puts the clocks back by itself
+  old_pids || return 0
+  kill $PIDS 2>/dev/null; _i=0
+  while old_pids; do
+    _i=$((_i + 1)); [ "$_i" -gt 10 ] && break; sleep 1
+  done
+  old_pids || return 0
+  kill -9 $PIDS 2>/dev/null; sleep 1; find_nodes; ( H=$OLD/rotate-battery; restore )
 }
 takeover() {
-  [ "$(old_module)" = active ] || return 0
-  : > "$OLD/modules/rotate-battery/disable"
-  if rd "$OLD/rotate-battery/run/pid" && grep -q rbat "/proc/$_V/cmdline" 2>/dev/null; then
-    _p=$_V; kill "$_p"; _i=0
-    while [ -d "/proc/$_p" ] && [ "$_i" -lt 10 ]; do sleep 1; _i=$((_i + 1)); done
-  fi
-  mkdir -p "$H"
-  for _f in profiles learned compare.txt sleep.log; do
-    [ -s "$OLD/rotate-battery/$_f" ] && [ ! -s "$H/$_f" ] && cp "$OLD/rotate-battery/$_f" "$H/$_f"
+  _o=$OLD/rotate-battery; _found=
+  [ -d "$_o" ] && _found=1
+  for _d in modules modules_update; do
+    _m=$OLD/$_d/rotate-battery
+    [ -d "$_m" ] || continue
+    [ -e "$_m/remove" ] && [ ! -e "$_m/uninstall.sh" ] && continue
+    : > "$_m/disable"; : > "$_m/remove"; _found=1
+    for _f in uninstall.sh service.sh; do rm -f "${_m:?}/${_f:?}"; done
   done
-  echo "took over from the Rotate Battery module"
+  [ -n "$_found" ] || return 0
+  stop_old
+  for _d in modules modules_update; do
+    for _f in rbat.sh action.sh; do rm -f "${OLD:?}/${_d:?}/rotate-battery/${_f:?}"; done
+  done
+  mkdir -p "$H"
+  if [ -d "$_o" ]; then
+    for _f in profiles learned compare.txt sleep.log; do
+      [ -s "$_o/$_f" ] && [ ! -s "$H/$_f" ] && cp "$_o/$_f" "$H/$_f"
+    done
+    ( H=$_o; wake_restore; forget_session )   # Wi-Fi, Bluetooth, scanning and forced sleep, if it left any changed
+    for _f in config mode strikes profiles learned learned.n compare.txt compare.shown sleep.log rbat.log; do
+      rm -f "${_o:?}/${_f:?}"
+    done
+    rmdir "${_o:?}/run" "${_o:?}" 2>/dev/null
+  fi
+  log "removed the Rotate Battery module"
+  echo "old=removed"
 }
 
 # Proves the access is good enough by changing each control and reading it back.
@@ -983,6 +1018,7 @@ case ${1:-status} in
   daemon) daemon ;;
   start)   # "boot" also forgets the last session, so an old process id is never trusted
     [ "$2" = boot ] && forget_session
+    [ "$(old_module)" = active ] && takeover   # someone installed it again
     mkdir -p "$H/run"
     if running; then echo "already running"
     else nohup setsid /system/bin/sh "$0" daemon </dev/null >/dev/null 2>&1 & echo started; fi ;;

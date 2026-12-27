@@ -292,8 +292,11 @@ class SetupPage(app: MainActivity, private val preview: Stage? = null) : Page(ap
             else -> {
                 say(
                     if (broken.isEmpty()) "You're set" else "Running, with limits",
-                    if (viaShizuku) "PowerPlan now starts by itself. You don't need Shizuku any more, and you can turn Wireless debugging off."
-                    else "PowerPlan now starts by itself whenever your Rotate does.",
+                    when {
+                        results["old"] == "removed" -> "Rotate Battery is off and its settings are undone. PowerPlan kept what it learned. Restart once to clear it from Magisk's list."
+                        viaShizuku -> "PowerPlan now starts by itself. You don't need Shizuku any more, and you can turn Wireless debugging off."
+                        else -> "PowerPlan now starts by itself whenever your Rotate does."
+                    },
                 )
                 button("Done") { finish() }
             }

@@ -62,6 +62,8 @@ Don't use another sleep manager alongside PowerPlan. Both would switch Wi-Fi.
 
 ## Removing it
 
+**If you used the Rotate Battery Magisk module:** don't remove it yourself. PowerPlan's setup stops it, undoes its settings, keeps what it learned and deletes it. Restart once afterwards to clear it from Magisk's list.
+
 Uninstall the app. The part that runs in the background notices within a minute or two of screen time, puts every setting back and deletes itself. Restarting the Rotate does the same.
 
 ## Questions

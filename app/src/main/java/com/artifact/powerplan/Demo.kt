@@ -12,9 +12,9 @@ object Demo {
             name == "empty" -> app.openTab(1)
             name == "choose" -> app.openOverlay(ChooseProfile(app, "core:mgba", null))
             name == "detail" -> app.openOverlay(SleepDetail(app, Status.parse(SAMPLE).sleeps[0]))
-            name == "done" -> SetupPage(app, SetupPage.Stage.WORKING).let {
+            name == "done" || name == "replaced" -> SetupPage(app, SetupPage.Stage.WORKING).let {
                 app.openOverlay(it)
-                it.previewResults(CHECKS)
+                it.previewResults(if (name == "done") CHECKS else CHECKS + ("old" to "removed"))
             }
             else -> app.openOverlay(SetupPage(app, SetupPage.Stage.valueOf(name.uppercase())))
         }

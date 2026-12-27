@@ -151,9 +151,22 @@ $SH $S stop; wait $DP 2>/dev/null; sleep 4; is $Q/policy0/scaling_governor users
 # --- install: refuses another chip and leaves nothing behind
 echo 1800000 > $R$Q/policy0/cpuinfo_max_freq; PP_HOME=$T/other $SH $S install > $T/inst0; has $T/inst0 "^chip=other" other-chip; hasnt $T/inst0 "^engine=ok" other-chip; [ -e $T/other ] && bad "other chip: files left"; echo 2002000 > $R$Q/policy0/cpuinfo_max_freq
 # --- install: replaces the old module, starts, survives a reboot, cleans up after itself
-mkdir -p $PP_OLD/modules/rotate-battery $PP_OLD/rotate-battery/run; echo "core:snes9x light2" > $PP_OLD/rotate-battery/learned; : > $PP_HOME/learned
-$SH $S install > $T/inst; has $T/inst "took over" install; has $T/inst "^boot=ok" install; has $T/inst "^cpu=ok" install; has $T/inst "^engine=ok" install; has $PP_HOME/learned "core:snes9x light2" install
-[ -e $PP_OLD/modules/rotate-battery/disable ] || bad "old module still on"
+OM=$PP_OLD/modules/rotate-battery; OD=$PP_OLD/rotate-battery; mkdir -p $OM $OD/run; echo "core:snes9x light2" > $OD/learned; : > $PP_HOME/learned
+printf 'echo $$ > %s/run/pid\ntrap "echo bye > %s/bye; exit 0" TERM\nwhile :; do sleep 0.5; done\n' $OD $T > $OM/rbat.sh
+for x in uninstall.sh service.sh action.sh module.prop; do echo : > $OM/$x; done; for x in wifi_off bt_off ble_scan_always_enabled config rbat.log run/doze run/orig; do : > $OD/$x; done
+$SH $OM/rbat.sh daemon & sleep 1; : > $T/calls
+$SH $S install > $T/inst; has $T/inst "^old=removed" install; has $T/inst "^module=none" install; has $T/inst "^boot=ok" install; has $T/inst "^cpu=ok" install; has $T/inst "^engine=ok" install; has $PP_HOME/learned "core:snes9x light2" install
+has $T/bye bye "old module asked to stop"; pgrep -f $OM/rbat.sh >/dev/null && bad "old module still running"
+[ -e $OD ] && bad "old module data left: $(ls $OD)"; [ "$(ls $OM | tr '\n' ' ')" = "disable module.prop remove " ] && pass=$((pass+1)) || bad "old module folder: $(ls $OM | tr '\n' ' ')"
+for x in "svc wifi enable" "svc bluetooth enable" "settings put global ble_scan_always_enabled 1" "cmd deviceidle unforce"; do has $T/calls "$x" "old settings undone"; done
+hasnt $T/calls "settings put global wifi_scan_always_enabled 1" "setting it never changed"
+$SH $S takeover > $T/again; hasnt $T/again "old=" "second time"
+# --- one that will not stop is ended, and its clocks are put back for it
+rm -f $OM/remove $OM/disable; mkdir -p $OD/run; echo "$R$Q/policy0/scaling_governor performance" > $OD/run/orig; : > $OM/uninstall.sh
+printf 'trap "" TERM\nwhile :; do sleep 0.5; done\n' > $OM/rbat.sh; $SH $OM/rbat.sh daemon & sleep 0.5
+$SH $S stop >/dev/null; sleep 4; f $Q/policy0/scaling_governor schedutil; $SH $S start boot >/dev/null; is $Q/policy0/scaling_governor performance "stubborn old module"
+pgrep -f $OM/rbat.sh >/dev/null && bad "stubborn old module still running"; [ -e $OD ] && bad "stubborn: data left"; [ -e $OM/uninstall.sh ] && bad "stubborn: uninstall script left"
+f $Q/policy0/scaling_governor userspace; sleep 2
 $SH -n $PP_BOOTD/powerplan.sh || bad "boot script"; has $PP_BOOTD/powerplan.sh "powerplan.sh start boot" bootscript
 # locked storage (a PIN not entered yet) must not look like an uninstall
 mv $PP_DATA $T/locked; sleep 24; [ -e $PP_HOME/powerplan.log ] && pass=$((pass+1)) || bad "engine removed itself while the device was locked"; mv $T/locked $PP_DATA
