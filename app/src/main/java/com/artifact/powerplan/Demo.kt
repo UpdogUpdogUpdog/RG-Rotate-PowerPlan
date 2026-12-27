@@ -25,7 +25,7 @@ object Demo {
         .associateWith { "ok" }
 
     /** Figures measured on a real RG Rotate on 26 and 27 December 2026. */
-    const val SAMPLE = """version=1.0.0
+    const val SAMPLE = """version=1.0.1
 running=1
 mode=auto
 active=ui pkg:com.artifact.powerplan

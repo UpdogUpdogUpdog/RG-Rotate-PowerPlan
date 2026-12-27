@@ -69,4 +69,11 @@ class StatusTest {
         assertEquals("some core", Names.game("core:some_core"))
         assertEquals("Light+", Names.profile("light2"))
     }
+
+    @Check
+    fun tellsMagiskFromOtherSu() {
+        assertEquals(true, Magisk.isMagisk("30.6:MAGISKSU\n"))
+        assertEquals(false, Magisk.isMagisk("su: invalid uid/gid '-v'"))
+        assertEquals(false, Magisk.isMagisk(""))
+    }
 }

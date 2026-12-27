@@ -24,6 +24,9 @@ abstract class Page(val app: MainActivity) {
     abstract fun build(): View
     open fun refresh(status: Status?) {}
 
+    /** The player came back from another app. */
+    open fun returned() {}
+
     /** True when the page dealt with B itself. */
     open fun back(): Boolean = false
 }
@@ -156,6 +159,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        page?.returned()
         clock.post(tick)
         if (demo == null) Notes.clear(this)
     }

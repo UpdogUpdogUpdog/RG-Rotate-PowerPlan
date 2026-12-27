@@ -4,7 +4,7 @@
 # Runs under Android's mksh, whose arithmetic is 32-bit signed: keep every product below 2^31.
 # PP_ROOT / PP_HOME redirect all paths, so the logic can be tested off-device.
 
-VERSION=1.0.0
+VERSION=1.0.1
 APP=com.artifact.powerplan
 R=${PP_ROOT:-}
 H=${PP_HOME:-/data/adb/powerplan}
@@ -826,7 +826,10 @@ dump() {
   echo "[rules]"; grep -vE '^(#|$)' "$H/profiles" 2>/dev/null | sed 's/^/mine /'
   grep -vE '^(#|$)' "$H/learned" 2>/dev/null | sed 's/^/learned /'
   echo "[seen]"; grep -oE '(core|pkg):[A-Za-z0-9_.+-]+ -> (light2|light|mid|heavy)' "$H/powerplan.log" /dev/null 2>/dev/null |
-    sed 's/^[^ ]*log://' | sort -u | head -n 40
+    sed 's/^[^ ]*log://' | sort -u | while read -r _k _r; do   # a subshell, so PROFILE stays as it was
+      case $_k in pkg:*) lookup "$_k" && [ "$PROFILE" = ui ] && continue ;; esac   # menus are not games
+      echo "$_k $_r"
+    done | head -n 40
   echo "[end]"
 }
 

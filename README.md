@@ -29,7 +29,7 @@ You need an RG Rotate running **GammaOS**. You don't need a computer, and you do
 2. **Open PowerPlan and choose Set up.** It takes about 5 minutes, one step per screen. PowerPlan notices when each step is done.
 3. **Answer one question:** do your games need Wi-Fi?
 
-If Magisk asks about superuser rights, choose Grant and you skip straight to step 3.
+If Magisk asks about superuser rights, choose Grant before its timer runs out and you skip straight to step 3. If you miss it, PowerPlan opens Magisk so you can switch it on.
 
 Without Magisk set up, PowerPlan walks you through [Shizuku](https://github.com/RikkaApps/Shizuku), a free app that lets other apps use access the Rotate already has. It downloads Shizuku from its developers and refuses any file they didn't sign.
 

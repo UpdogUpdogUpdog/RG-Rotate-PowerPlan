@@ -20,7 +20,7 @@ import rikka.shizuku.Shizuku
  */
 class SetupPage(app: MainActivity, private val preview: Stage? = null) : Page(app) {
     enum class Stage {
-        WELCOME, LOOKING, NO_ROOT, INSTALL, WIFI, DEVELOPER, WIRELESS, START, ALLOW, CONNECTING, NOT_ENOUGH, QUESTION, WORKING, DONE,
+        WELCOME, LOOKING, MAGISK, NO_ROOT, INSTALL, WIFI, DEVELOPER, WIRELESS, START, ALLOW, CONNECTING, NOT_ENOUGH, QUESTION, WORKING, DONE,
     }
 
     private val step = kit.text("", 13, Palette.AMBER, bold = true)
@@ -35,6 +35,9 @@ class SetupPage(app: MainActivity, private val preview: Stage? = null) : Page(ap
     private var shell: RootShell? = null
     private var results: Map<String, String> = emptyMap()
     private var installing = false
+    private var magisk = Magisk.State.ABSENT
+    private var atMagisk = false
+    private var blockedBefore = false
     private var receiver: BroadcastReceiver? = null
 
     override fun build(): View {
@@ -64,10 +67,17 @@ class SetupPage(app: MainActivity, private val preview: Stage? = null) : Page(ap
         if (stage in GUIDED && next != stage) go(next)
     }
 
+    /** Back from switching PowerPlan on in Magisk: look again without being told to. */
+    override fun returned() {
+        if (!atMagisk || stage != Stage.MAGISK) return
+        atMagisk = false
+        lookForRoot()
+    }
+
     override fun back(): Boolean {
         if (stage == Stage.WELCOME || stage == Stage.DONE || stage == Stage.WORKING) return stage == Stage.WORKING
         viaShizuku = false
-        go(if (stage == Stage.NO_ROOT) Stage.WELCOME else Stage.NO_ROOT)
+        go(if (stage == Stage.NO_ROOT || stage == Stage.MAGISK) Stage.WELCOME else Stage.NO_ROOT)
         return true
     }
 
@@ -94,8 +104,27 @@ class SetupPage(app: MainActivity, private val preview: Stage? = null) : Page(ap
             Stage.WELCOME -> {
                 say("Play longer on every charge", "PowerPlan gives each game only the power it needs, and makes sure your Rotate really sleeps when you put it down.\n\nSetup takes about 5 minutes. You can undo all of it by uninstalling the app.")
                 button("Set up") { lookForRoot() }
+                if (preview == null) warnAboutMagisk()
             }
-            Stage.LOOKING -> say("Looking for access…", "If a box asks whether PowerPlan can have superuser rights, choose Grant.")
+            Stage.LOOKING -> say("Looking for access…", "If a box asks whether PowerPlan can have superuser rights, choose Grant before its timer runs out.")
+            Stage.MAGISK -> {
+                val canOpen = preview != null || Magisk.hasApp(app)
+                say(
+                    if (blockedBefore) "Still blocked by Magisk" else "Magisk is blocking PowerPlan",
+                    "Magisk says no by itself when nobody answers in time, and then it stops asking.\n\n" +
+                        (if (canOpen) "Open Magisk and switch PowerPlan on in its Superuser list." else "Open your Magisk app, choose Superuser and switch PowerPlan on.") +
+                        " Then come back here.",
+                )
+                blockedBefore = true
+                if (canOpen) button("Open Magisk") {
+                    atMagisk = true
+                    Magisk.open(app)
+                }
+                val pair = kit.line()
+                pair.addView(kit.button("Try again", primary = !canOpen) { lookForRoot() }, kit.place(width = 0, weight = 1f))
+                pair.addView(kit.button("Use Shizuku", primary = false) { go(Stage.NO_ROOT) }, kit.place(width = 0, weight = 1f, left = 6))
+                buttons.addView(pair, kit.place(top = 6))
+            }
             Stage.NO_ROOT -> {
                 say("One door to open", "PowerPlan needs deep access to change your Rotate's speed. GammaOS allows that, but only through a helper app.\n\nShizuku is free and doesn't need a computer. PowerPlan walks you through it.")
                 button("Set up Shizuku") {
@@ -104,6 +133,7 @@ class SetupPage(app: MainActivity, private val preview: Stage? = null) : Page(ap
                     refresh(app.status)
                 }
                 button("I use Magisk: try again", primary = false) { lookForRoot() }
+                if (magisk == Magisk.State.APP_ONLY) note("The Magisk app is installed, but Magisk itself isn't active, so it can't give access.")
             }
             Stage.INSTALL -> {
                 say("Install Shizuku", "PowerPlan downloads it straight from its developers and checks that it's genuine. Your Rotate will ask you to confirm.")
@@ -170,6 +200,18 @@ class SetupPage(app: MainActivity, private val preview: Stage? = null) : Page(ap
         if (!buttons.isInTouchMode) buttons.post { buttons.getFocusables(View.FOCUS_FORWARD).firstOrNull()?.requestFocus() }
     }
 
+    private fun note(text: String) = extra.addView(kit.text(text, 14, Palette.AMBER), kit.place(top = 2))
+
+    /** Said before the prompt appears, because the prompt itself covers the screen and is on a timer. */
+    private fun warnAboutMagisk() = Root.worker.execute {
+        magisk = Magisk.state(app)
+        app.runOnUiThread {
+            if (stage == Stage.WELCOME && magisk == Magisk.State.ACTIVE && extra.childCount == 0) {
+                note("Next, Magisk asks about superuser rights. Choose Grant before its timer runs out.")
+            }
+        }
+    }
+
     private fun numbered(number: Int, text: String): View {
         val line = kit.line().apply { gravity = Gravity.TOP }
         line.addView(kit.text("$number", 16, Palette.AMBER, bold = true), kit.place(width = kit.px(20)))
@@ -182,9 +224,16 @@ class SetupPage(app: MainActivity, private val preview: Stage? = null) : Page(ap
         if (preview != null) return
         Root.worker.execute {
             val found = Root.viaSu()
+            magisk = Magisk.state(app)
             app.runOnUiThread {
                 shell = found
-                go(if (found != null) Stage.QUESTION else Stage.NO_ROOT)
+                go(
+                    when {
+                        found != null -> Stage.QUESTION
+                        magisk == Magisk.State.ACTIVE -> Stage.MAGISK
+                        else -> Stage.NO_ROOT
+                    }
+                )
             }
         }
     }

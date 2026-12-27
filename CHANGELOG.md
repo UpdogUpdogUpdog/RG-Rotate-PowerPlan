@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1
+
+- Notices when Magisk is blocking PowerPlan, opens Magisk's Superuser list for you and checks again when you come back
+- Warns you before Magisk's timed prompt appears
+- Permission boxes and other Android screens count as menus and no longer show up under Games
+
 ## 1.0.0
 
 First release as an app.

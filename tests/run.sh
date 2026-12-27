@@ -72,6 +72,9 @@ is $G/max_freq 614400000 gba; is $G/min_freq 384000000 gba; is $G/governor simpl
 f /dev/cpuset/top-app/cpus 0-5
 core swanstation; sleep 7      # core swap without a new process
 is $C/cpu6/online 1 psx; is $Q/policy6/scaling_max_freq 1536000 psx; is $D/userspace/set_freq 1024 psx; is /dev/cpuset/top-app/cpus 0-7 cpuset
+echo "12-27 13:40:00 pkg:com.android.permissioncontroller -> heavy (A55 2002, A75 2002, GPU 850 MHz)" >> $PP_HOME/powerplan.log   # as 1.0.0 logged it
+app com.android.permissioncontroller; sleep 2.5; has $PP_HOME/run/active "^ui pkg:com.android.permissioncontroller" "permission box"; is $Q/policy0/scaling_max_freq 1820000 "permission box"
+$SH $S dump > $T/seen; hasnt $T/seen "permissioncontroller ->" "games list"; has $T/seen "^core:mgba -> light" "games list"
 app com.unknown.game; sleep 2.5
 is $Q/policy6/scaling_max_freq 2002000 unknown; is $Q/policy0/scaling_min_freq 614400 unknown; is $D/userspace/set_freq 1866 unknown
 

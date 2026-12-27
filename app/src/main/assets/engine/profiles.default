@@ -67,7 +67,15 @@ pkg:xyz.aethersx2.*           heavy
 pkg:*cocoon*                  ui
 pkg:org.es_de.*               ui
 pkg:com.magneticchen.daijishou ui
-pkg:com.android.settings      ui
+pkg:com.android.settings*     ui
+pkg:android                   ui
+pkg:com.android.systemui      ui
+pkg:com.android.permissioncontroller ui
+pkg:com.android.packageinstaller ui
+pkg:com.android.intentresolver ui
+pkg:com.android.vending       ui
+pkg:com.gammaos.*             ui
+pkg:dev.imranr.obtainium*     ui
 pkg:com.android.documentsui   ui
 pkg:com.google.android.*      ui
 pkg:com.mixplorer*            ui

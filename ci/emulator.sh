@@ -20,7 +20,7 @@ page() { adb shell am start -W -S -n $PKG/.MainActivity --es demo "$1" >/dev/nul
 page now 01-now; page test 02-test; page sleep 03-sleep; page games 04-games; page settings 05-settings
 page empty 06-test-empty; page choose 07-choose; page detail 08-sleep-detail
 n=10
-for s in welcome looking no_root install wifi developer wireless start allow connecting not_enough question working; do
+for s in welcome looking magisk no_root install wifi developer wireless start allow connecting not_enough question working; do
   page $s "$n-setup-$s"; n=$((n + 1))
 done
 page done "$n-setup-done"; page replaced "$((n + 1))-setup-replaced"
@@ -125,5 +125,43 @@ grep -q 'mForceIdle=true' out/doze.txt && bad "still forced idle after waking" |
 # Uninstalling must remove everything
 adb uninstall $PKG; sleep 100; adb shell "ls $E" 2>&1 | tee out/left.txt   # the engine notices by itself
 grep -q "No such file" out/left.txt && ok "nothing left behind" || bad "files left behind"
-adb logcat -d -s AndroidRuntime:E > out/crashes.txt; grep -q "$PKG" out/crashes.txt && bad "the app crashed" || ok "no crashes"
+
+# Real Magisk, set up on the running emulator with its own developer script: the prompt times out, setup
+# says so, opens the Superuser list, and carries on by itself once PowerPlan is switched on there.
+adb logcat -d -s AndroidRuntime:E > out/crashes-before.txt
+M=https://github.com/topjohnwu/Magisk/releases/download/v30.6/Magisk-v30.6.apk
+curl -sfL -o magisk.apk $M; curl -sfL -o live_setup.sh https://raw.githubusercontent.com/topjohnwu/Magisk/v30.6/scripts/live_setup.sh
+sha256sum -c <<'X' || exit 1
+f1ffc3c9a5614c251ba6bada308163acc3c3d844cf01d33f55a8bc151adc34ce  magisk.apk
+b3dc430c96718cd4a08e30282c6c57f3da026bc4e75de09e0a426eaed64a1e49  live_setup.sh
+X
+unzip -ojq magisk.apk lib/x86_64/libbusybox.so && mv libbusybox.so busybox
+adb push busybox live_setup.sh magisk.apk /data/local/tmp/ >/dev/null
+adb shell sh /data/local/tmp/live_setup.sh > out/magisk-setup.txt 2>&1; tail -3 out/magisk-setup.txt
+for i in $(seq 60); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 2; done; sleep 15
+adb shell su -v; adb shell "ls $OLD" 2>&1 | grep -q "No such file" && ok "Magisk dropped the old module" || bad "old module still listed: $(adb shell ls $OLD | tr '\n' ' ')"
+adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard
+adb install -r -g app-debug.apk >/dev/null; adb shell am start -W -n $PKG/.MainActivity >/dev/null; sleep 5; shot 60-magisk-welcome
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml | grep -q "Magisk asks about superuser" && ok "warned before Magisk asks" || bad "no warning about Magisk"
+tap "Set up"; sleep 5; shot 61-magisk-prompt; sleep 14; shot 62-magisk-blocked
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml | grep -q "Magisk is blocking PowerPlan" && ok "a missed prompt is explained" || bad "blocked page not shown"
+tap "Open Magisk"; sleep 8; shot 63-magisk-superuser
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb pull /sdcard/ui.xml out/magisk.xml >/dev/null
+at=$(python3 - <<'P'
+import re,xml.etree.ElementTree as E
+r=E.parse('out/magisk.xml').getroot()
+if any(n.get('text')=='PowerPlan' for n in r.iter('node')):
+    for n in r.iter('node'):
+        if n.get('checkable')=='true' and 'Switch' in n.get('class',''):
+            a=list(map(int,re.findall(r'\d+',n.get('bounds')))); print((a[0]+a[2])//2,(a[1]+a[3])//2); break
+P
+)
+[ -n "$at" ] && ok "Magisk opened on its Superuser list" || bad "Superuser list not shown"
+[ -n "$at" ] && adb shell input tap $at; sleep 3; shot 64-magisk-allowed
+adb shell am start -W -n $PKG/.MainActivity >/dev/null; sleep 8; shot 65-magisk-back
+tap "No, turn it off while I play" 10 && ok "carries on by itself after coming back" || bad "did not carry on"
+sleep 30; shot 66-magisk-done
+adb shell cat $E/powerplan.log | tee out/via-magisk.txt | tail -3; grep -q "start 1" out/via-magisk.txt && ok "engine installed through Magisk" || bad "engine not installed through Magisk"
+adb shell "ls /data/adb/service.d/powerplan.sh" 2>&1 | grep -q "No such" && bad "no boot script" || ok "Magisk will start it at boot"
+adb logcat -d -s AndroidRuntime:E > out/crashes.txt; cat out/crashes-before.txt >> out/crashes.txt; grep -q "$PKG" out/crashes.txt && bad "the app crashed" || ok "no crashes"
 exit $fail
