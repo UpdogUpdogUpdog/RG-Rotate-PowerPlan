@@ -41,6 +41,12 @@ Without Magisk set up, PowerPlan walks you through [Shizuku](https://github.com/
 https://github.com/UpdogUpdogUpdog/RG-Rotate-PowerPlan
 ```
 
+Every release is signed with the same key. Its certificate's SHA-256 is:
+
+```
+4488416971f0cd7d256e6bef9ab79275a0af7ef2fac354657ac7972f8f163d22
+```
+
 ## Using it
 
 There's nothing you have to do. PowerPlan picks a setting whenever you open a game.

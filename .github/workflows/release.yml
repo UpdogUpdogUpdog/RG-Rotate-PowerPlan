@@ -14,6 +14,7 @@ jobs:
       KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
       KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
       KEY_ALIAS: powerplan
+      SIGNER: 4488416971f0cd7d256e6bef9ab79275a0af7ef2fac354657ac7972f8f163d22
     steps:
       - uses: actions/checkout@v4
       - name: Check the version and the signing key
@@ -34,6 +35,8 @@ jobs:
         run: |
           apk="PowerPlan-${GITHUB_REF_NAME#v}.apk"
           cp app/build/outputs/apk/release/app-release.apk "$apk"
-          "$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner" verify --print-certs "$apk"
+          # Android refuses an update signed with a different key, so never publish one.
+          "$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner" verify --print-certs "$apk" | tee certs.txt
+          grep -q "$SIGNER" certs.txt || { echo "::error::Signed with the wrong key. Check KEYSTORE_BASE64."; exit 1; }
           awk -v v="## ${GITHUB_REF_NAME#v}" 'index($0,"## ")==1{on=($0==v);next} on' CHANGELOG.md > notes.md
           gh release create "$GITHUB_REF_NAME" "$apk" --title "PowerPlan ${GITHUB_REF_NAME#v}" --notes-file notes.md
