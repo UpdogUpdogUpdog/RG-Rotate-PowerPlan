@@ -95,7 +95,7 @@ The app is a thin layer over one shell script, [`powerplan.sh`](app/src/main/ass
 
 `./gradlew assembleDebug` builds the app and `tests/run.sh` tests the script on a simulated T618 (it needs `mksh`). Every push also runs the app on an Android 14 emulator at 720 x 720, including the whole Shizuku setup.
 
-To publish, raise `versionCode` and `versionName`, add the version to `CHANGELOG.md` and push a tag such as `v1.0.1`.
+To publish, raise `versionCode` and `versionName`, add the version to `CHANGELOG.md`, then press **Run workflow** on the [Release workflow](https://github.com/UpdogUpdogUpdog/RG-Rotate-PowerPlan/actions/workflows/release.yml).
 
 ## Credits
 
