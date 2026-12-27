@@ -124,6 +124,7 @@ adb shell cmd statusbar expand-settings; sleep 9; shot 54-tile-on
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml | grep -q "PowerPlan. Saving power" && ok "the tile shows that it is saving" || bad "tile: $(adb shell cat /sdcard/ui.xml | grep -o 'PowerPlan[^\"]*' | head -3 | tr '\n' ' ')"
 adb shell cmd statusbar click-tile $PKG/.SaverTile; sleep 7; shot 55-tile-off; adb shell cat $E/mode | grep -q off && ok "the tile turns it off" || bad "tile off"
 adb shell cmd statusbar click-tile $PKG/.SaverTile; sleep 7; adb shell cat $E/mode | grep -q auto && ok "the tile turns it on" || bad "tile on"
+adb shell "sh $E/bin/powerplan.sh dump" | sed -n '/^.events/,$p' | tail -3 | grep -q "on: setting" && ok "and the activity list says so" || bad "activity after switching on"
 adb shell cmd statusbar collapse; adb shell "settings put secure sysui_qs_tiles '$tiles'"
 adb shell am force-stop $PKG; adb shell "sed -i 's/name=\"tile\" value=\"true\"/name=\"tile\" value=\"false\"/' /data/data/$PKG/shared_prefs/powerplan.xml"
 adb shell am start -W -n $PKG/.MainActivity >/dev/null; sleep 5; shot 56-tile-offer; tap "Add tile" 5 && ok "offers its tile once" || bad "tile not offered"; sleep 2

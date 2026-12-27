@@ -4,6 +4,7 @@
 
 - Quick Settings tile that shows whether power is being saved and with which setting, and turns it on or off
 - Activity list on the Now tab: when a game got its setting, and when Wi-Fi, Bluetooth and scanning went off and came back
+- Turning power saving off now also leaves Wi-Fi, Bluetooth and scanning alone in sleep
 - Turns Wi-Fi off in a game as well if you unplug the charger after starting it
 - Notices when Magisk is blocking PowerPlan, opens Magisk's Superuser list for you and checks again when you come back
 - Warns you before Magisk's timed prompt appears

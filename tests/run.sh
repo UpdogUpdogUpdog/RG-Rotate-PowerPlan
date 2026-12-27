@@ -151,7 +151,10 @@ app com.artifact.powerplan; mail update; sleep 6; has $PP_DATA/files/status "^ve
 core gambatte; app com.retroarch.aarch64; sleep 3
 $SH $S set off; sleep 2.5; is $Q/policy0/scaling_governor userspace off; is $Q/policy0/scaling_min_freq 2002000 off; is $C/cpu6/online 1 off; is $D/userspace/set_freq 1866 off
 $SH $S set heavy; sleep 2.5; is $Q/policy0/scaling_governor schedutil heavy; is $Q/policy6/scaling_max_freq 2002000 heavy
+# off means off in sleep too, and the diary says when saving came back
+$SH $S set off; sleep 2.5; : > $T/calls; f /sys/class/backlight/sprd_backlight/brightness 0; sleep 8; hasnt $T/calls "disable" "sleep while off"; f /sys/class/backlight/sprd_backlight/brightness 100; sleep 3
 $SH $S set auto; sleep 2.5; is $C/cpu6/online 0 auto; $SH $S status
+$SH $S dump | sed -n '/^.events/,$p' > $T/ev; has $T/ev "off: clocks handed back" diary; has $T/ev "on: setting clocks again" diary
 $SH $S stop; wait $DP 2>/dev/null; sleep 4; is $Q/policy0/scaling_governor userspace stop; is $C/cpu6/online 1 stop; is $G/max_freq 850000000 stop; is $G/min_freq 850000000 stop
 # --- install: refuses another chip and leaves nothing behind
 echo 1800000 > $R$Q/policy0/cpuinfo_max_freq; PP_HOME=$T/other $SH $S install > $T/inst0; has $T/inst0 "^chip=other" other-chip; hasnt $T/inst0 "^engine=ok" other-chip; [ -e $T/other ] && bad "other chip: files left"; echo 2002000 > $R$Q/policy0/cpuinfo_max_freq

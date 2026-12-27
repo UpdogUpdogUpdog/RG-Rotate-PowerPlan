@@ -130,6 +130,7 @@ class Status(
                 what.startsWith("sleep: on: ") -> "Awake: ${what.substringAfter("on: ")} back on"
                 what.startsWith("start ") -> "PowerPlan started"
                 what.startsWith("off: ") -> "Saving turned off"
+                what.startsWith("on: ") -> "Saving turned on"
                 what.endsWith("stepping up") -> "${Names.game(key)} got more power"
                 what == "test: finished" -> "Battery test finished"
                 else -> return null

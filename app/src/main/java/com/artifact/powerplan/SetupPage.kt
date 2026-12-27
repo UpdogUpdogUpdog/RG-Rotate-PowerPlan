@@ -131,11 +131,8 @@ class SetupPage(app: MainActivity, private val preview: Stage? = null) : Page(ap
                     refresh(app.status)
                 }
                 button("I already have root: try again", primary = false) { lookForRoot(insist = true) }
-                when (magisk) {
-                    Magisk.State.APP_ONLY -> note("The Magisk app is installed, but Magisk itself isn't active, so it can't give access.")
-                    Magisk.State.NO_APP -> note("Hidden your Magisk app? Choose \"I already have root\".", Palette.MUTED)
-                    else -> Unit
-                }
+                if (magisk == Magisk.State.APP_ONLY) words.text =
+                    "The Magisk app is here, but Magisk itself isn't active, so it can't give PowerPlan access.\n\nShizuku can. It's free, doesn't need a computer, and PowerPlan walks you through it."
             }
             Stage.INSTALL -> {
                 say("Install Shizuku", "PowerPlan downloads it straight from its developers and checks that it's genuine. Your Rotate will ask you to confirm.")
@@ -202,7 +199,7 @@ class SetupPage(app: MainActivity, private val preview: Stage? = null) : Page(ap
         if (!buttons.isInTouchMode) buttons.post { buttons.getFocusables(View.FOCUS_FORWARD).firstOrNull()?.requestFocus() }
     }
 
-    private fun note(text: String, color: Int = Palette.AMBER) = extra.addView(kit.text(text, 14, color), kit.place(top = 2))
+    private fun note(text: String) = extra.addView(kit.text(text, 14, Palette.AMBER), kit.place(top = 2))
 
     /** Said before the prompt appears, because the prompt itself covers the screen and is on a timer. */
     private fun warnAboutMagisk() = Root.worker.execute {

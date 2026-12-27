@@ -414,6 +414,8 @@ force_doze() {
 }
 
 quiet_down() {
+  MODE=auto; rd "$H/mode" && MODE=$_V
+  [ "$MODE" = off ] && return 0   # off means off, in sleep too
   _cut=; _scan=
   if [ "$WIFI_OFF_IN_SLEEP" = 1 ] && setting_on wifi_on; then : > "$H/wifi_off"; svc wifi disable >/dev/null 2>&1; _cut=", Wi-Fi"; fi
   if [ "$BT_OFF_IN_SLEEP" = 1 ] && setting_on bluetooth_on; then : > "$H/bt_off"; svc bluetooth disable >/dev/null 2>&1; _cut="$_cut, Bluetooth"; fi
@@ -513,7 +515,7 @@ daemon() {
   find_nodes; wake_restore; wifi_game_on; save_cpusets; home_app; trim_log; snapped=0
   log "start $VERSION gpu=${GPU##*/} ram=${DDR##*/} gauge=${BATT##*/} home=$HOMEAPP"
   now; began=$NOW; ACTIVE=; LASTKEY=; LASTPIDS=x; tick=0; kept=; yield=0; total_awake=0; MODE=auto; _lastdoze=
-  up=0; bump_until=0; hold=180; ingame=0; outgame=0; reset_watch
+  up=0; bump_until=0; hold=180; ingame=0; outgame=0; was_off=; reset_watch
 
   while :; do
     now
@@ -537,11 +539,12 @@ daemon() {
     if [ "$MODE" = off ]; then
       [ -n "$ACTIVE" ] && { restore; ACTIVE=; echo "off" > "$H/run/active"; log "off: clocks handed back"; }
       # Saving is off, but the app still gets answers.
-      wifi_game_on; LASTKEY=
+      wifi_game_on; LASTKEY=; was_off=1
       MAILED=0; read_mail; top_pids; [ "$PIDS" = "$LASTPIDS" ] || { foreground; LASTPIDS=$PIDS; }
       if [ "$MAILED" = 1 ] || [ "$FG" = "$APP" ]; then write_status; fi
       sleep "$INTERVAL"; continue
     fi
+    [ -n "$was_off" ] && { was_off=; log "on: setting clocks again"; }
     [ -z "$ACTIVE" ] && LASTPIDS=x
 
     tick=$((tick + 1)); top_pids
@@ -835,7 +838,7 @@ dump() {
       case $_k in pkg:*) lookup "$_k" && [ "$PROFILE" = ui ] && continue ;; esac   # menus are not games
       echo "$_k $_r"
     done | head -n 40
-  echo "[events]"; grep -hE ' (start [0-9]|off: clocks|sleep: (off|on): |test: finished$|Wi-Fi back on$)| -> (light2|light|mid|heavy) |: Wi-Fi off while playing$|, stepping up$' "$H/powerplan.log" 2>/dev/null | tail -n 40
+  echo "[events]"; grep -hE ' (start [0-9]|off: clocks|on: setting|sleep: (off|on): |test: finished$|Wi-Fi back on$)| -> (light2|light|mid|heavy) |: Wi-Fi off while playing$|, stepping up$' "$H/powerplan.log" 2>/dev/null | tail -n 40
   echo "[end]"
 }
 
