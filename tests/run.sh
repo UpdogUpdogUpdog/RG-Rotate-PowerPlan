@@ -148,6 +148,8 @@ $SH $S set off; sleep 2.5; is $Q/policy0/scaling_governor userspace off; is $Q/p
 $SH $S set heavy; sleep 2.5; is $Q/policy0/scaling_governor schedutil heavy; is $Q/policy6/scaling_max_freq 2002000 heavy
 $SH $S set auto; sleep 2.5; is $C/cpu6/online 0 auto; $SH $S status
 $SH $S stop; wait $DP 2>/dev/null; sleep 4; is $Q/policy0/scaling_governor userspace stop; is $C/cpu6/online 1 stop; is $G/max_freq 850000000 stop; is $G/min_freq 850000000 stop
+# --- install: refuses another chip and leaves nothing behind
+echo 1800000 > $R$Q/policy0/cpuinfo_max_freq; PP_HOME=$T/other $SH $S install > $T/inst0; has $T/inst0 "^chip=other" other-chip; hasnt $T/inst0 "^engine=ok" other-chip; [ -e $T/other ] && bad "other chip: files left"; echo 2002000 > $R$Q/policy0/cpuinfo_max_freq
 # --- install: replaces the old module, starts, survives a reboot, cleans up after itself
 mkdir -p $PP_OLD/modules/rotate-battery $PP_OLD/rotate-battery/run; echo "core:snes9x light2" > $PP_OLD/rotate-battery/learned; : > $PP_HOME/learned
 $SH $S install > $T/inst; has $T/inst "took over" install; has $T/inst "^boot=ok" install; has $T/inst "^cpu=ok" install; has $T/inst "^engine=ok" install; has $PP_HOME/learned "core:snes9x light2" install

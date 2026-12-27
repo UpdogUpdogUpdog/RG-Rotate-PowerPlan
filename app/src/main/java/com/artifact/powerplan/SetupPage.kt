@@ -24,6 +24,7 @@ class SetupPage(app: MainActivity, private val preview: Stage? = null) : Page(ap
     }
 
     private val step = kit.text("", 13, Palette.AMBER, bold = true)
+    private val top = kit.line()
     private val back = kit.backLink { app.goBack() }
     private val title = kit.text("", 23, bold = true)
     private val words = kit.text("", 16, Palette.TEXT)
@@ -38,7 +39,6 @@ class SetupPage(app: MainActivity, private val preview: Stage? = null) : Page(ap
 
     override fun build(): View {
         val page = kit.column(14)
-        val top = kit.line()
         top.addView(step, kit.place(width = 0, weight = 1f))
         top.addView(back, kit.place(width = ViewGroup.LayoutParams.WRAP_CONTENT))
         page.addView(top)
@@ -88,6 +88,7 @@ class SetupPage(app: MainActivity, private val preview: Stage? = null) : Page(ap
         step.text = if (number in 0..5) "STEP ${number + 1} OF 6" else ""
         val waiting = next in listOf(Stage.LOOKING, Stage.CONNECTING, Stage.WORKING)
         back.visibility = if (next == Stage.DONE || next == Stage.WORKING || (next == Stage.WELCOME && !Prefs.isSetUp(app))) View.INVISIBLE else View.VISIBLE
+        top.visibility = if (back.visibility == View.VISIBLE || step.text.isNotEmpty()) View.VISIBLE else View.GONE
         if (waiting) extra.addView(ProgressBar(app), kit.place(height = kit.px(40), top = 20))
         when (next) {
             Stage.WELCOME -> {
@@ -259,7 +260,6 @@ class SetupPage(app: MainActivity, private val preview: Stage? = null) : Page(ap
             app.runOnUiThread {
                 results = found
                 go(Stage.DONE)
-                app.askToNotify()
             }
         }
     }
@@ -271,14 +271,23 @@ class SetupPage(app: MainActivity, private val preview: Stage? = null) : Page(ap
 
     private fun showResult() {
         val broken = Checks.problems(results)
+        fun finish() {
+            app.openTab(0)
+            app.askToNotify()
+        }
         when {
+            results["chip"] == "other" -> {
+                say("Not made for this device", "PowerPlan only works with the T618 chip in the RG Rotate, so it hasn't changed anything. You can uninstall it now.")
+                button("Close") { app.finish() }
+                return
+            }
             results["engine"] != "ok" -> {
                 say("PowerPlan couldn't start", "Nothing on your Rotate was changed for good. Try again, or share a report so someone can help.")
                 button("Try again") { lookForRoot() }
             }
             results["boot"] != "ok" -> {
                 say("You're set", "One thing to remember: after a restart, open Shizuku and tap Start. PowerPlan does the rest.")
-                button("Done") { app.openTab(0) }
+                button("Done") { finish() }
             }
             else -> {
                 say(
@@ -286,7 +295,7 @@ class SetupPage(app: MainActivity, private val preview: Stage? = null) : Page(ap
                     if (viaShizuku) "PowerPlan now starts by itself. You don't need Shizuku any more, and you can turn Wireless debugging off."
                     else "PowerPlan now starts by itself whenever your Rotate does.",
                 )
-                button("Done") { app.openTab(0) }
+                button("Done") { finish() }
             }
         }
         Checks.fill(kit, extra as LinearLayout, results)

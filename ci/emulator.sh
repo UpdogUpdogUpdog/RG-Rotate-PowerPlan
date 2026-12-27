@@ -55,6 +55,7 @@ P
   echo "      not on screen: $1"; return 1
 }
 adb shell appops set $PKG REQUEST_INSTALL_PACKAGES allow
+adb shell setprop debug.powerplan.anychip 1   # the emulator is not a T618; judge the plumbing all the same
 tap "Set up Shizuku"; sleep 2; shot 42-shizuku-install
 tap "Download and install"; sleep 12; shot 43-shizuku-confirm; tap "Install" 30; sleep 12; shot 44-shizuku-next
 adb shell pm path moe.shizuku.privileged.api | grep -q package: && ok "Shizuku downloaded, verified and installed" || bad "Shizuku install"
@@ -95,6 +96,10 @@ adb shell "ls -laZ /data/data/$PKG/files" | tee out/files.txt
 adb shell cat /data/data/$PKG/files/report > out/report.txt; grep -q "PowerPlan engine" out/report.txt && ok "report" || bad "report"
 adb shell "run-as $PKG cat files/status" | grep -q '^running=1' && ok "the app may read the engine's file" || bad "app cannot read status"
 adb shell cat $E/powerplan.log > out/engine.log
+# An app update must bring the running engine along, as it will when Obtainium installs one
+adb install -r app-debug.apk >/dev/null; sleep 20
+adb shell cat $E/powerplan.log | grep -q "updating the engine" && ok "an app update updates the engine" || bad "engine not updated with the app"
+adb shell cat $E/powerplan.log | tail -3
 # Sleep and wake
 adb shell input keyevent KEYCODE_SLEEP; sleep 25; adb shell input keyevent KEYCODE_WAKEUP; sleep 6
 adb shell cat $E/powerplan.log > out/engine.log; adb shell dumpsys deviceidle | grep -E 'mForceIdle|mState=' | tee out/doze.txt

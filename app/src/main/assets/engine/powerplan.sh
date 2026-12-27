@@ -952,11 +952,12 @@ probe() { # file other-value
   wr "$_try" "$1"; rd "$1"; _got=$_V; wr "$_was" "$1"
   if [ "$_got" = "$_try" ]; then echo ok; else echo denied; fi
 }
+right_chip() { rd "$P0/cpuinfo_max_freq" && [ "$_V" = 2002000 ] && [ -d "$CPU/cpu6" ]; }
 selftest() {
   find_nodes; mkdir -p "$H/run"; _hold=
   running && [ ! -e "$H/run/paused" ] && { _hold=1; }
   echo "uid=$(id -u)"
-  if rd "$P0/cpuinfo_max_freq" && [ "$_V" = 2002000 ] && [ -d "$CPU/cpu6" ]; then echo "chip=ok"; else echo "chip=other"; fi
+  if right_chip; then echo "chip=ok"; else echo "chip=other"; fi
   echo "cpu=$(probe "$P0/scaling_max_freq" 1820000 1536000)"
   if [ -n "$GPU" ]; then echo "gpu=$(probe "$GPU/max_freq" 768000000 614400000)"; else echo "gpu=missing"; fi
   if [ -e "$CPU/cpu6/online" ]; then echo "cores=ok"; else echo "cores=missing"; fi
@@ -986,6 +987,8 @@ case ${1:-status} in
     if running; then echo "already running"
     else nohup setsid /system/bin/sh "$0" daemon </dev/null >/dev/null 2>&1 & echo started; fi ;;
   install)   # run once with root by the app: take over, start, and arrange starting at boot
+    # Limits meant for the T618 have no place on another chip. The property is for the emulator tests.
+    if ! right_chip && [ "$(getprop debug.powerplan.anychip 2>/dev/null)" != 1 ]; then selftest; remove_files; exit 0; fi
     takeover; mkdir -p "$H/run"; echo 0 > "$H/strikes"
     stop_running 10; install_boot; selftest
     nohup setsid /system/bin/sh "$0" daemon </dev/null >/dev/null 2>&1 &
