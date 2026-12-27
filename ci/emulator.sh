@@ -1,0 +1,72 @@
+#!/bin/bash
+# Runs on an Android 14 emulator shaped like the RG Rotate. Takes a screenshot of every page, then
+# installs the engine as root and checks that the app and the engine really talk to each other.
+PKG=com.artifact.powerplan
+mkdir -p out
+fail=0
+ok()  { echo "ok    $*"; }
+bad() { echo "FAIL  $*"; fail=1; }
+
+adb wait-for-device
+adb shell wm size 720x720
+adb shell wm density 320
+adb shell settings put system accelerometer_rotation 0
+adb install -r -g app-debug.apk || exit 1
+sleep 5
+
+shot() { adb exec-out screencap -p > "out/$1.png"; }
+page() { adb shell am start -W -S -n $PKG/.MainActivity --es demo "$1" >/dev/null; sleep 2; shot "$2"; }
+
+page now 01-now; page test 02-test; page sleep 03-sleep; page games 04-games; page settings 05-settings
+page empty 06-test-empty; page choose 07-choose; page detail 08-sleep-detail
+n=10
+for s in welcome looking no_root install wifi developer wireless start allow connecting not_enough question working; do
+  page $s "$n-setup-$s"; n=$((n + 1))
+done
+page done "$n-setup-done"
+
+# The controller: R1 to the next tab, D-pad to a row, and the highlight must be visible.
+page now 30-pad-start
+adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 1; shot 31-pad-focus
+adb shell input keyevent KEYCODE_BUTTON_R1; sleep 1; shot 32-pad-next-tab
+adb shell input keyevent KEYCODE_BUTTON_L1; adb shell input keyevent KEYCODE_BUTTON_L1; sleep 1
+adb shell input keyevent KEYCODE_DPAD_DOWN KEYCODE_DPAD_DOWN KEYCODE_DPAD_DOWN KEYCODE_DPAD_DOWN KEYCODE_DPAD_DOWN KEYCODE_DPAD_DOWN KEYCODE_DPAD_DOWN KEYCODE_DPAD_DOWN KEYCODE_DPAD_DOWN KEYCODE_DPAD_DOWN KEYCODE_DPAD_DOWN KEYCODE_DPAD_DOWN; sleep 1; shot 33-pad-scrolled
+
+# A real first run, without sample data
+adb shell pm clear $PKG >/dev/null; adb shell am start -W -n $PKG/.MainActivity >/dev/null; sleep 2; shot 40-first-run
+adb shell input keyevent KEYCODE_BUTTON_A; sleep 6; shot 41-first-run-looking
+
+# The engine on real Android, as root. The emulator has no T618 controls, so only the plumbing is judged.
+adb root; sleep 3; adb wait-for-device
+E=/data/adb/powerplan
+adb shell "mkdir -p $E/bin"
+adb push app/src/main/assets/engine/powerplan.sh app/src/main/assets/engine/profiles.default $E/bin/ >/dev/null
+adb shell "sh $E/bin/powerplan.sh install" | tee out/install.txt
+grep -q '^engine=ok' out/install.txt && ok "engine starts" || bad "engine did not start"
+grep -q '^uid=0' out/install.txt && ok "runs as root" || bad "not root"
+grep -q '^doze=ok' out/install.txt && ok "doze reachable" || bad "doze"
+grep -q '^radio=ok' out/install.txt && ok "radio settings reachable" || bad "radio"
+adb shell "mkdir -p /data/data/$PKG/shared_prefs; echo '<map><boolean name=\"setup\" value=\"true\" /></map>' > /data/data/$PKG/shared_prefs/powerplan.xml; chown -R \$(stat -c %u:%g /data/data/$PKG) /data/data/$PKG/shared_prefs; restorecon -R /data/data/$PKG"
+adb shell am start -W -S -n $PKG/.MainActivity >/dev/null; sleep 14; shot 50-live-now
+adb shell "cat /data/data/$PKG/files/status" > out/status.txt
+grep -q '^running=1' out/status.txt && ok "engine answers the app" || bad "no status"
+grep -q "pkg:$PKG\|ui " out/status.txt && ok "engine sees the app on screen" || bad "foreground app not detected"
+# Flip the main switch from the app and see it arrive
+adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 1; adb shell input keyevent KEYCODE_BUTTON_A; sleep 9; shot 51-live-off
+adb shell cat $E/mode | tee out/mode.txt; grep -q off out/mode.txt && ok "the switch reaches the engine" || bad "switch"
+adb shell input keyevent KEYCODE_BUTTON_A; sleep 8; adb shell cat $E/mode | grep -q auto && ok "and back" || bad "switch back"
+# The report and the self-test, through the mailbox
+adb shell "echo report > /data/data/$PKG/files/inbox/9.req; echo selftest > /data/data/$PKG/files/inbox/99.req"; sleep 12
+adb shell "ls -laZ /data/data/$PKG/files" | tee out/files.txt
+adb shell cat /data/data/$PKG/files/report > out/report.txt; grep -q "PowerPlan engine" out/report.txt && ok "report" || bad "report"
+adb shell "run-as $PKG cat files/status" | grep -q '^running=1' && ok "the app may read the engine's file" || bad "app cannot read status"
+adb shell cat $E/powerplan.log > out/engine.log
+# Sleep and wake
+adb shell input keyevent KEYCODE_SLEEP; sleep 25; adb shell input keyevent KEYCODE_WAKEUP; sleep 6
+adb shell cat $E/powerplan.log > out/engine.log; adb shell dumpsys deviceidle | grep -E 'mForceIdle|mState=' | tee out/doze.txt
+grep -q 'mForceIdle=true' out/doze.txt && bad "still forced idle after waking" || ok "doze released on wake"
+# Uninstalling must remove everything
+adb uninstall $PKG; adb shell "sh $E/bin/powerplan.sh cleanup"; adb shell "ls $E" 2>&1 | tee out/left.txt
+grep -q "No such file" out/left.txt && ok "nothing left behind" || bad "files left behind"
+adb logcat -d -s AndroidRuntime:E > out/crashes.txt; grep -q "$PKG" out/crashes.txt && bad "the app crashed" || ok "no crashes"
+exit $fail

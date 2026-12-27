@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A square screen turning on its hinge, with the charge left drawn around it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:strokeColor="#5A4A33" android:strokeWidth="5" android:strokeLineCap="round"
+        android:pathData="M54,28 A26,26 0 1,1 53.9,28" />
+    <path android:strokeColor="#FFB84D" android:strokeWidth="5" android:strokeLineCap="round"
+        android:pathData="M54,28 A26,26 0 1,1 31.5,41" />
+    <group android:pivotX="54" android:pivotY="54" android:rotation="20">
+        <path android:fillColor="#FFB84D"
+            android:pathData="M47,43 H61 A4,4 0 0,1 65,47 V61 A4,4 0 0,1 61,65 H47 A4,4 0 0,1 43,61 V47 A4,4 0 0,1 47,43 Z" />
+    </group>
+</vector>

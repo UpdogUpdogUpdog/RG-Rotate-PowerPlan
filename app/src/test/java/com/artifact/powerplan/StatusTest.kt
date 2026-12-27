@@ -1,0 +1,72 @@
+package com.artifact.powerplan
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test as Check
+
+class StatusTest {
+    private val status = Status.parse(Demo.SAMPLE)
+
+    @Check fun readsPlainValues() {
+        assertTrue(status.running)
+        assertTrue(status.saving)
+        assertTrue(status.startsAtBoot)
+        assertEquals(68, status.percent)
+        assertEquals(1900, status.capacity)
+        assertTrue(status.on("WIFI_OFF_IN_GAMES"))
+        assertFalse(status.cutOut)
+    }
+
+    @Check fun readsBatteryTests() {
+        val test = status.tests.single()
+        assertEquals("core:mgba", test.game)
+        assertEquals("light", test.best)
+        assertEquals("on", test.wifi)
+        assertEquals(listOf("heavy", "mid", "light2", "light"), test.readings.map { it.profile })
+        assertEquals(Reading("light", 275, 6.9f, 60.1f, 74), test.readings.last())
+        assertNull(test.warning)
+    }
+
+    @Check fun ignoresResultsFromOlderVersions() {
+        val old = "[test]\n2026-12-26 22:34  core:mgba\nbacklight 25\nAll clocks pinned at max     413 mA   about 4.6 h\n[end]\n"
+        assertTrue(Status.parse(old).tests.isEmpty())
+    }
+
+    @Check fun readsSleepsNewestFirst() {
+        val latest = status.sleeps.first()
+        assertEquals("10 h 18 min", latest.duration)
+        assertEquals(618, latest.minutes)
+        assertEquals(39, latest.milliampHours)
+        assertEquals(3.8f, latest.milliamps, 0.001f)
+        assertEquals(65, latest.wakes)
+        assertEquals(Sleep.Grade.GOOD, latest.grade)
+        assertEquals(Sleep.Grade.FAIR, status.sleeps.last().grade)
+    }
+
+    @Check fun readsRulesAndSeenGames() {
+        assertEquals("light2", status.chosen["core:swanstation"])
+        assertEquals("light", status.measured["core:mgba"])
+        assertEquals("heavy", status.seen["pkg:org.ppsspp.ppsspp"])
+    }
+
+    @Check fun estimatesHoursLeft() {
+        // 1900 mAh x 68% / 275 mA
+        assertEquals(4.698f, status.hoursLeft()!!.first, 0.01f)
+    }
+
+    @Check fun survivesNonsense() {
+        val empty = Status.parse("")
+        assertFalse(empty.running)
+        assertNull(empty.hoursLeft())
+        Status.parse("[sleep]\nx | y\n[test]\nlight\n[rules]\nbad\n[seen]\n->\n")
+    }
+
+    @Check fun namesGames() {
+        assertEquals("mGBA", Names.game("core:mgba"))
+        assertEquals("PPSSPP", Names.game("pkg:org.ppsspp.ppsspp"))
+        assertEquals("some core", Names.game("core:some_core"))
+        assertEquals("Light+", Names.profile("light2"))
+    }
+}

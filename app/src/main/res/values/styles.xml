@@ -1,0 +1,10 @@
+<resources>
+    <color name="ink">#12100E</color>
+    <color name="amber">#FFB84D</color>
+    <style name="PowerPlan" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/ink</item>
+        <item name="android:colorAccent">@color/amber</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:defaultFocusHighlightEnabled">false</item>
+    </style>
+</resources>
