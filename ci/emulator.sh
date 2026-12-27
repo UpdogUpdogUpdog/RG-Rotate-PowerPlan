@@ -52,7 +52,7 @@ adb shell "cat /data/data/$PKG/files/status" > out/status.txt
 grep -q '^running=1' out/status.txt && ok "engine answers the app" || bad "no status"
 grep -q "pkg:$PKG\|ui " out/status.txt && ok "engine sees the app on screen" || bad "foreground app not detected"
 # Flip the main switch from the app and see it arrive
-adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 1; adb shell input keyevent KEYCODE_BUTTON_A; sleep 9; shot 51-live-off
+adb shell input keyevent KEYCODE_DPAD_UP KEYCODE_DPAD_UP; sleep 1; adb shell input keyevent KEYCODE_BUTTON_A; sleep 9; shot 51-live-off
 adb shell cat $E/mode | tee out/mode.txt; grep -q off out/mode.txt && ok "the switch reaches the engine" || bad "switch"
 adb shell input keyevent KEYCODE_BUTTON_A; sleep 8; adb shell cat $E/mode | grep -q auto && ok "and back" || bad "switch back"
 # The report and the self-test, through the mailbox
