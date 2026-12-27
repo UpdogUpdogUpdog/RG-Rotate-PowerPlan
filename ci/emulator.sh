@@ -36,6 +36,40 @@ adb shell input keyevent KEYCODE_DPAD_DOWN KEYCODE_DPAD_DOWN KEYCODE_DPAD_DOWN K
 adb shell pm clear $PKG >/dev/null; adb shell am start -W -n $PKG/.MainActivity >/dev/null; sleep 2; shot 40-first-run
 adb shell input keyevent KEYCODE_BUTTON_A; sleep 6; shot 41-first-run-looking
 
+# The whole Shizuku setup, as a newcomer meets it: download, signature check, permission, install.
+tap() { # text on screen
+  for i in $(seq 1 ${2:-15}); do
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml out/ui.xml >/dev/null 2>&1
+    at=$(python3 - "$1" <<'P'
+import re,sys,xml.etree.ElementTree as E
+try: r=E.parse('out/ui.xml').getroot()
+except Exception: sys.exit()
+for n in r.iter('node'):
+    if n.get('text','').strip().lower()==sys.argv[1].lower():
+        a=list(map(int,re.findall(r'\d+',n.get('bounds')))); print((a[0]+a[2])//2,(a[1]+a[3])//2); break
+P
+)
+    [ -n "$at" ] && { adb shell input tap $at; return 0; }
+    sleep 1
+  done
+  echo "      not on screen: $1"; return 1
+}
+adb shell appops set $PKG REQUEST_INSTALL_PACKAGES allow
+tap "Set up Shizuku"; sleep 2; shot 42-shizuku-install
+tap "Download and install"; sleep 12; shot 43-shizuku-confirm; tap "Install" 30; sleep 12; shot 44-shizuku-next
+adb shell pm path moe.shizuku.privileged.api | grep -q package: && ok "Shizuku downloaded, verified and installed" || bad "Shizuku install"
+# Start it the way wireless debugging does: as shell, not root. This is the harder case.
+adb shell 'd=$(dirname $(pm path moe.shizuku.privileged.api | sed s/package://)); $d/lib/x86_64/libshizuku.so' > out/shizuku.txt 2>&1; tail -3 out/shizuku.txt
+sleep 5; shot 45-shizuku-allow; tap "Ask Shizuku"; sleep 3; shot 46-shizuku-dialog
+tap "Allow all the time"; sleep 12; shot 47-shizuku-connected
+tap "No, turn it off while I play" 20; sleep 3; shot 48-working; sleep 30; shot 49-shizuku-done
+adb logcat -d -s AndroidRuntime:E ShizukuUserService:V > out/shizuku-log.txt
+adb root >/dev/null; sleep 3; adb wait-for-device
+adb shell "cat /data/adb/powerplan/powerplan.log; cat /data/adb/powerplan/config" | tee out/via-shizuku.txt | tail -5
+grep -q "start 1" out/via-shizuku.txt && ok "engine installed through Shizuku" || bad "engine not installed through Shizuku"
+grep -q "WIFI_OFF_IN_GAMES=1" out/via-shizuku.txt && ok "the Wi-Fi answer reached the engine" || bad "Wi-Fi answer"
+adb shell "sh /data/adb/powerplan/bin/powerplan.sh cleanup"; adb shell pm clear $PKG >/dev/null
+
 # The engine on real Android, as root. The emulator has no T618 controls, so only the plumbing is judged.
 adb root; sleep 3; adb wait-for-device
 E=/data/adb/powerplan
@@ -66,7 +100,7 @@ adb shell input keyevent KEYCODE_SLEEP; sleep 25; adb shell input keyevent KEYCO
 adb shell cat $E/powerplan.log > out/engine.log; adb shell dumpsys deviceidle | grep -E 'mForceIdle|mState=' | tee out/doze.txt
 grep -q 'mForceIdle=true' out/doze.txt && bad "still forced idle after waking" || ok "doze released on wake"
 # Uninstalling must remove everything
-adb uninstall $PKG; adb shell "sh $E/bin/powerplan.sh cleanup"; adb shell "ls $E" 2>&1 | tee out/left.txt
+adb uninstall $PKG; sleep 100; adb shell "ls $E" 2>&1 | tee out/left.txt   # the engine notices by itself
 grep -q "No such file" out/left.txt && ok "nothing left behind" || bad "files left behind"
 adb logcat -d -s AndroidRuntime:E > out/crashes.txt; grep -q "$PKG" out/crashes.txt && bad "the app crashed" || ok "no crashes"
 exit $fail

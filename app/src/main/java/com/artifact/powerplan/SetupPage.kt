@@ -8,7 +8,9 @@ import android.content.IntentFilter
 import android.content.pm.PackageInstaller
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
 import rikka.shizuku.Shizuku
 
@@ -22,6 +24,7 @@ class SetupPage(app: MainActivity, private val preview: Stage? = null) : Page(ap
     }
 
     private val step = kit.text("", 13, Palette.AMBER, bold = true)
+    private val back = kit.backLink { app.goBack() }
     private val title = kit.text("", 23, bold = true)
     private val words = kit.text("", 16, Palette.TEXT)
     private val extra = kit.column()
@@ -34,9 +37,12 @@ class SetupPage(app: MainActivity, private val preview: Stage? = null) : Page(ap
     private var receiver: BroadcastReceiver? = null
 
     override fun build(): View {
-        val page = kit.column(16)
-        page.addView(step)
-        page.addView(title, kit.place(top = 4))
+        val page = kit.column(14)
+        val top = kit.line()
+        top.addView(step, kit.place(width = 0, weight = 1f))
+        top.addView(back, kit.place(width = ViewGroup.LayoutParams.WRAP_CONTENT))
+        page.addView(top)
+        page.addView(title, kit.place(top = 2))
         page.addView(words, kit.place(top = 8))
         page.addView(kit.scroll(extra), kit.place(height = 0, weight = 1f, top = 8))
         page.addView(buttons)
@@ -80,7 +86,9 @@ class SetupPage(app: MainActivity, private val preview: Stage? = null) : Page(ap
         buttons.removeAllViews()
         val number = GUIDED.indexOf(next)
         step.text = if (number in 0..5) "STEP ${number + 1} OF 6" else ""
-        step.visibility = if (step.text.isEmpty()) View.GONE else View.VISIBLE
+        val waiting = next in listOf(Stage.LOOKING, Stage.CONNECTING, Stage.WORKING)
+        back.visibility = if (next == Stage.DONE || next == Stage.WORKING || (next == Stage.WELCOME && !Prefs.isSetUp(app))) View.INVISIBLE else View.VISIBLE
+        if (waiting) extra.addView(ProgressBar(app), kit.place(height = kit.px(40), top = 20))
         when (next) {
             Stage.WELCOME -> {
                 say("Play longer on every charge", "PowerPlan gives each game only the power it needs, and makes sure your Rotate really sleeps when you put it down.\n\nSetup takes about 5 minutes. You can undo all of it by uninstalling the app.")
@@ -120,9 +128,15 @@ class SetupPage(app: MainActivity, private val preview: Stage? = null) : Page(ap
                     "Open Wireless debugging and tap Pair device with pairing code.",
                     "Pull down the notifications and type that code into Shizuku's.",
                     "Go back to Shizuku and tap Start.",
-                ).forEachIndexed { index, line -> extra.addView(numbered(index + 1, line), kit.place(top = 6)) }
-                button("Open Shizuku") { ShizukuSetup.open(app) }
-                button("Open Wireless debugging", primary = false) { ShizukuSetup.openWireless(app) }
+                ).forEachIndexed { index, line -> extra.addView(numbered(index + 1, line), kit.place(top = 5)) }
+                // Side by side, so that all four lines stay on screen.
+                val pair = kit.line()
+                pair.addView(kit.button("Shizuku") { ShizukuSetup.open(app) }, kit.place(width = 0, weight = 1f))
+                pair.addView(
+                    kit.button("Wireless debugging", primary = false) { ShizukuSetup.openWireless(app) },
+                    kit.place(width = 0, weight = 1.6f, left = 6),
+                )
+                buttons.addView(pair, kit.place(top = 6))
             }
             Stage.ALLOW -> {
                 val refused = preview == null && Root.shizukuState() == Root.Bridge.REFUSED
@@ -152,13 +166,13 @@ class SetupPage(app: MainActivity, private val preview: Stage? = null) : Page(ap
             Stage.DONE -> showResult()
         }
         if (next != Stage.START) words.visibility = View.VISIBLE
-        if (!buttons.isInTouchMode) buttons.post { buttons.getChildAt(0)?.requestFocus() }
+        if (!buttons.isInTouchMode) buttons.post { buttons.getFocusables(View.FOCUS_FORWARD).firstOrNull()?.requestFocus() }
     }
 
     private fun numbered(number: Int, text: String): View {
         val line = kit.line().apply { gravity = Gravity.TOP }
         line.addView(kit.text("$number", 16, Palette.AMBER, bold = true), kit.place(width = kit.px(20)))
-        line.addView(kit.text(text, 16), kit.place(width = 0, weight = 1f))
+        line.addView(kit.text(text, 15), kit.place(width = 0, weight = 1f))
         return line
     }
 

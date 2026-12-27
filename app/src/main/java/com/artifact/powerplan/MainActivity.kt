@@ -43,7 +43,7 @@ class MainActivity : Activity() {
     var status: Status? = null
         private set
 
-    private val names = listOf("Now", "Test", "Sleep", "Games", "Setup")
+    private val names = listOf("Now", "Test", "Sleep", "Games", "Settings")
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -187,7 +187,7 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() = goBack()
 
-    private fun goBack() {
+    fun goBack() {
         val current = overlay
         when {
             current == null -> finish()

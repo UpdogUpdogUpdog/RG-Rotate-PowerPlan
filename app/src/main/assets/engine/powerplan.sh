@@ -52,6 +52,8 @@ sleep_little=1144000; sleep_big=0;       sleep_gpu=384000000; sleep_ram=512
 # Where the app and the engine leave each other messages: the app's own private folder, which no
 # other app can write. After the first install the app needs no root for anything.
 DATA=${PP_DATA:-/data/user/0/$APP}
+# Present for as long as the app is installed, even at the lock screen, when DATA is still encrypted.
+INSTALLED=${PP_INSTALLED:-/data/user_de/0/$APP}
 BOOTD=${PP_BOOTD:-/data/adb/service.d}
 OLD=${PP_OLD:-/data/adb}
 
@@ -542,7 +544,7 @@ daemon() {
       # shellcheck disable=SC1091
       rm -f "${H:?}/run/reload"; . "$H/config"; log "settings changed"
     fi
-    if [ $((tick % 100)) = 0 ] && [ ! -d "$DATA" ]; then
+    if [ $((tick % 20)) = 0 ] && [ ! -d "$INSTALLED" ]; then
       restore; wake_restore; wifi_game_on; remove_files; exit 0     # the app was uninstalled
     fi
     # Messages from the app, and fresh numbers for as long as its screen is open.
@@ -883,7 +885,7 @@ install_boot() {
 # Starts the PowerPlan engine at boot. Installed by the PowerPlan app, removed when the app is gone.
 until [ "\$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done
 sleep 20
-if [ ! -d $DATA ]; then exec /system/bin/sh $H/bin/powerplan.sh cleanup; fi
+if [ ! -d $INSTALLED ]; then exec /system/bin/sh $H/bin/powerplan.sh cleanup; fi
 /system/bin/sh $H/bin/powerplan.sh start boot
 X
   chmod 755 "$BOOTD/powerplan.sh" && echo "boot=ok" || echo "boot=denied"

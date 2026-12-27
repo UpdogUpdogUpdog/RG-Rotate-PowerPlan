@@ -46,7 +46,7 @@ f /sys/kernel/wakeup_reasons/last_resume_reason "57 sc27xx-rtc"
 printf '#!/bin/sh\n[ -z "$1" ] && echo "[persist.gammaos.performance_mode]: [max]"\n' > $B/getprop
 chmod +x $B/*; export PATH=$B:$PATH
 sed "s#/system/bin/sh#$SH#g" $S0/powerplan.sh > $T/powerplan.sh; cp $S0/profiles.default $T/; S=$T/powerplan.sh   # no Android shell here
-export PP_DATA=$T/data PP_BOOTD=$T/service.d PP_OLD=$T/adb; mkdir -p $PP_DATA/files/inbox $PP_OLD/magisk
+export PP_INSTALLED=$T/de PP_DATA=$T/data PP_BOOTD=$T/service.d PP_OLD=$T/adb; mkdir -p $PP_INSTALLED $PP_DATA/files/inbox $PP_OLD/magisk
 printf 'INTERVAL=1\nSLEEP_GRACE=2\nPP_SETTLE=1\nPP_SEG=3\nPP_NOCORE=10\nSNAP_WAIT=1\n' > $PP_HOME/config
 app() { echo "$1" > $T/fg; f /dev/cpuset/top-app/cgroup.procs "$RANDOM"; }
 core() { mkdir -p $R/proc/4242; echo "7f00-7f01 r-xp 00000000 fd:00 1 /data/user/0/com.retroarch.aarch64/cores/$1_libretro_android.so" > $R/proc/4242/maps; }
@@ -153,6 +153,8 @@ mkdir -p $PP_OLD/modules/rotate-battery $PP_OLD/rotate-battery/run; echo "core:s
 $SH $S install > $T/inst; has $T/inst "took over" install; has $T/inst "^boot=ok" install; has $T/inst "^cpu=ok" install; has $T/inst "^engine=ok" install; has $PP_HOME/learned "core:snes9x light2" install
 [ -e $PP_OLD/modules/rotate-battery/disable ] || bad "old module still on"
 $SH -n $PP_BOOTD/powerplan.sh || bad "boot script"; has $PP_BOOTD/powerplan.sh "powerplan.sh start boot" bootscript
+# locked storage (a PIN not entered yet) must not look like an uninstall
+mv $PP_DATA $T/locked; sleep 24; [ -e $PP_HOME/powerplan.log ] && pass=$((pass+1)) || bad "engine removed itself while the device was locked"; mv $T/locked $PP_DATA
 cp $PP_HOME/powerplan.log $T/keep.log; cp $PP_HOME/sleep.log $T/keep.sleep; cp $PP_HOME/config $T/keep.cfg
 $SH $S cleanup; [ -e $PP_HOME ] && bad "cleanup left $(ls $PP_HOME)"; [ -e $PP_BOOTD/powerplan.sh ] && bad "cleanup left boot script"
 is $Q/policy0/scaling_governor userspace cleanup; is $C/cpu6/online 1 cleanup

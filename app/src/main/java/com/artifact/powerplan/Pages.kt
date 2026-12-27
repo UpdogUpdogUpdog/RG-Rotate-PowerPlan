@@ -63,6 +63,10 @@ class NowPage(app: MainActivity) : Page(app) {
             big.say("%.1f h".format(left.first))
             unit.say("of ${Names.game(left.second.game)} left")
             draw.say(if (status.charging) "Plugged in" else "This screen: ${status.milliamps} mA")
+        } else if (status?.charging == true) {
+            big.say("Charging")
+            unit.say("Unplug to see what it uses")
+            draw.say("Test a game to see hours")
         } else {
             big.say("${status?.milliamps ?: 0} mA")
             unit.say("being used right now")
@@ -89,7 +93,7 @@ class NowPage(app: MainActivity) : Page(app) {
         if (test == null) return kit.row("Find your best setting", "Takes 5 minutes of play") { app.openTab(1) }
         val best = test.readings.firstOrNull { it.profile == test.best }
         val full = test.readings.firstOrNull { it.profile == "heavy" }
-        val gain = if (best != null && full != null && full.hours > 0) ((best.hours / full.hours - 1) * 100).roundToInt() else 0
+        val gain = if (best != null && full != null) ((full.milliamps.toFloat() / best.milliamps - 1) * 100).roundToInt() else 0
         return kit.row(
             "${Names.game(test.game)} runs on ${Names.profile(test.best)}",
             if (gain > 0) "$gain% longer than with no limits" else "Tap to test another game",
@@ -237,7 +241,14 @@ class SleepDetail(app: MainActivity, private val sleep: Sleep) : Page(app) {
         val page = kit.column(12)
         page.addView(kit.text("${sleep.duration} asleep", 20, bold = true))
         page.addView(kit.text(explanation(), 15), kit.place(top = 8))
-        page.addView(kit.scroll(kit.text(sleep.detail, 13, Palette.MUTED)), kit.place(height = 0, weight = 1f, top = 10))
+        val facts = listOfNotNull(
+            sleep.milliampHours?.let { "Battery used: $it mAh" }, sleep.wakes?.let { "Woke up: $it times" }
+        ).joinToString("\n")
+        val lines = kit.column()
+        if (facts.isNotEmpty()) lines.addView(kit.text(facts, 15))
+        lines.addView(kit.text("Technical details", 13, Palette.AMBER, bold = true), kit.place(top = 12))
+        lines.addView(kit.text(sleep.detail, 13, Palette.MUTED), kit.place(top = 4))
+        page.addView(kit.scroll(lines), kit.place(height = 0, weight = 1f, top = 10))
         page.addView(kit.button("Back", primary = false) { app.closeOverlay() }, kit.place(top = 8))
         return page
     }
@@ -257,7 +268,7 @@ class GamesPage(app: MainActivity) : ListPage(app) {
         status?.let { keys += it.measured.keys; keys += it.chosen.keys; keys += it.seen.keys }
         note.say(
             if (keys.isEmpty()) "Play something and it'll show up here."
-            else "Each emulator gets its own setting. Pick one to change it."
+            else "Pick one to change its setting."
         )
         if (status == null) return
         fill(listOf(keys, status.chosen, status.measured, status.seen)) {
@@ -279,7 +290,10 @@ class GamesPage(app: MainActivity) : ListPage(app) {
 class ChooseProfile(app: MainActivity, private val key: String, private val current: String?) : Page(app) {
     override fun build(): View {
         val page = kit.column(8)
-        page.addView(kit.text(Names.game(key), 18, bold = true), kit.place(left = 4, bottom = 4))
+        val top = kit.line()
+        top.addView(kit.text(Names.game(key), 18, bold = true), kit.place(width = 0, weight = 1f, left = 4))
+        top.addView(kit.backLink { app.goBack() }, kit.place(width = FIT))
+        page.addView(top)
         for ((id, title, detail) in OPTIONS) page.addView(
             kit.row(title, detail, if (id == (current ?: "auto")) kit.text("In use", 14, Palette.AMBER, true) else null) {
                 app.send("rule $key $id")
@@ -305,7 +319,7 @@ class SettingsPage(app: MainActivity) : ListPage(app) {
     private val changed = HashMap<String, Long>()
 
     override fun refresh(status: Status?) {
-        heading.say("Setup")
+        heading.say("Settings")
         note.say("The defaults suit most people.")
         fill("rows") {
             SWITCHES.map { (name, title, detail) -> switch(name, title, detail) } + listOf(
@@ -401,32 +415,41 @@ class ReportPage(app: MainActivity) : Page(app) {
 /** Turns the engine's check results into lines anyone can read. */
 object Checks {
     private val LINES = listOf(
-        Triple("chip", "The right chip (T618)", "This isn't the chip PowerPlan is made for"),
-        Triple("cpu", "Processor speed", "Can't change the processor speed"),
-        Triple("gpu", "Graphics speed", "Can't change the graphics speed"),
-        Triple("cores", "Turning big cores off", "Can't turn the big cores off"),
-        Triple("ram", "Memory speed", "Can't reach the memory speed"),
+        Triple("chip", "Right chip", "This isn't the chip PowerPlan is made for"),
+        Triple("cpu", "Processor", "Can't change the processor speed"),
+        Triple("gpu", "Graphics", "Can't change the graphics speed"),
+        Triple("cores", "Big cores", "Can't turn the big cores off"),
+        Triple("ram", "Memory", "Can't reach the memory speed"),
         Triple("gauge", "Battery meter", "No battery reading, so tests won't work"),
         Triple("doze", "Deep sleep", "Can't start deep sleep"),
-        Triple("radio", "Wi-Fi and Bluetooth", "Can't switch Wi-Fi or Bluetooth"),
-        Triple("engine", "PowerPlan is running", "PowerPlan didn't start"),
-        Triple("boot", "Starts after a restart", "Needs Shizuku started after each restart"),
+        Triple("radio", "Wireless", "Can't switch Wi-Fi or Bluetooth"),
+        Triple("engine", "Running", "PowerPlan didn't start"),
+        Triple("boot", "Starts itself", "Needs Shizuku started after each restart"),
     )
 
     private fun fine(value: String?) = value == "ok" || value == "auto"
 
     fun problems(results: Map<String, String>) = LINES.map { it.first }.filter { !fine(results[it]) }
 
+    /** Problems first and in full, then what works, two to a line so that everything fits the screen. */
     fun fill(kit: Kit, list: LinearLayout, results: Map<String, String>) {
         list.removeAllViews()
-        for ((id, good, bad) in LINES) {
-            val ok = fine(results[id])
+        val (good, bad) = LINES.partition { fine(results[it.first]) }
+        for (line in bad) list.addView(item(kit, "!", Palette.BAD, line.third), kit.place(top = 5))
+        for (pair in good.chunked(2)) {
             val line = kit.line()
-            line.addView(kit.text(if (ok) "✓" else "!", 16, if (ok) Palette.GOOD else Palette.BAD, true).apply {
-                gravity = Gravity.CENTER
-            }, kit.place(width = kit.px(22)))
-            line.addView(kit.text(if (ok) good else bad, 15), kit.place(width = 0, weight = 1f, left = 4))
-            list.addView(line, kit.place(height = FIT, top = 5))
+            for (index in 0..1) line.addView(
+                pair.getOrNull(index)?.let { item(kit, "✓", Palette.GOOD, it.second) } ?: View(kit.context),
+                kit.place(width = 0, height = FIT, weight = 1f),
+            )
+            list.addView(line, kit.place(top = 7))
         }
+    }
+
+    private fun item(kit: Kit, mark: String, color: Int, words: String): View {
+        val line = kit.line()
+        line.addView(kit.text(mark, 16, color, bold = true).apply { gravity = Gravity.CENTER }, kit.place(width = kit.px(22)))
+        line.addView(kit.text(words, 15), kit.place(width = 0, weight = 1f, left = 4))
+        return line
     }
 }

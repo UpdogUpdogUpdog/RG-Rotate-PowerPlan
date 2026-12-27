@@ -96,6 +96,17 @@ class Kit(val context: Context, private val unit: Float) {
             setOnClickListener { action() }
         }
 
+    /** A quiet way back for touch, for when the buttons are out of reach under a closed screen. */
+    fun backLink(action: () -> Unit) = text("Back", 14, Palette.MUTED, bold = true).apply {
+        gravity = Gravity.CENTER
+        minWidth = px(56)
+        minHeight = px(34)
+        background = plate(Palette.SURFACE)
+        isClickable = true
+        isFocusable = false
+        setOnClickListener { action() }
+    }
+
     /** A full-width row: a title, an optional line under it, and something on the right. */
     fun row(title: String, detail: String? = null, end: View? = null, action: (() -> Unit)? = null): LinearLayout =
         line().apply {
