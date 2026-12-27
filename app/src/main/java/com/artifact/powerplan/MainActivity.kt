@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -42,6 +43,8 @@ class MainActivity : Activity() {
     private var page: Page? = null
     private var overlay: Page? = null
     private var asked = 0
+    private var checkedEngine = false
+    @Volatile private var patience = 0L
     private var demo: String? = null
     var status: Status? = null
         private set
@@ -145,10 +148,14 @@ class MainActivity : Activity() {
 
     fun engineAlive() = demo != null || Mailbox.isFresh(status)
 
+    /** The engine reports only while this app is in front, so for a moment after opening there is nothing recent. */
+    fun stillChecking() = !engineAlive() && SystemClock.elapsedRealtime() < patience
+
     private val tick = object : Runnable {
         override fun run() {
             if (demo == null) {
                 status = Mailbox.status(this@MainActivity)
+                bringEngineAlong()
                 // The engine refreshes the file by itself while this app is in front. Ask only if it has not.
                 if (!Mailbox.isFresh(status, 6) && asked++ % 5 == 0 && Prefs.isSetUp(this@MainActivity)) send("dump")
                 page?.refresh(status)
@@ -157,8 +164,22 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Android tells an app about its own update, but not one that was fully closed. This catches that case. */
+    private fun bringEngineAlong() {
+        val running = status?.takeIf { Mailbox.isFresh(it) }?.version ?: return
+        if (checkedEngine) return
+        checkedEngine = true
+        Root.worker.execute {
+            if (running == Root.engineVersion(this)) return@execute
+            Root.unpackEngine(this)
+            Mailbox.send(this, "update")
+            patience = SystemClock.elapsedRealtime() + 40_000 // it stops and starts again
+        }
+    }
+
     override fun onResume() {
         super.onResume()
+        patience = maxOf(patience, SystemClock.elapsedRealtime() + 15_000)
         page?.returned()
         clock.post(tick)
         if (demo == null) Notes.clear(this)

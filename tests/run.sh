@@ -44,6 +44,7 @@ printf '#!/bin/sh\necho "svc $*" >> %s\n' $T/calls > $B/svc
 printf '#!/bin/sh\necho "settings $*" >> %s\n[ "$1" = get ] && echo 1\n' $T/calls > $B/settings
 f /sys/kernel/wakeup_reasons/last_resume_reason "57 sc27xx-rtc"
 printf '#!/bin/sh\n[ -z "$1" ] && echo "[persist.gammaos.performance_mode]: [max]"\n' > $B/getprop
+printf '#!/bin/sh\necho "am $*" >> %s\n' $T/calls > $B/am
 chmod +x $B/*; export PATH=$B:$PATH
 sed "s#/system/bin/sh#$SH#g" $S0/powerplan.sh > $T/powerplan.sh; cp $S0/profiles.default $T/; S=$T/powerplan.sh   # no Android shell here
 export PP_INSTALLED=$T/de PP_DATA=$T/data PP_BOOTD=$T/service.d PP_OLD=$T/adb; mkdir -p $PP_INSTALLED $PP_DATA/files/inbox $PP_OLD/magisk
@@ -118,7 +119,7 @@ has $PP_HOME/sleep.log "NOT reaching deep sleep" sleeplog2; has $PP_HOME/sleep.l
 rm $R/proc/4242/maps; echo com.cocoon.fe > $T/fg; $SH $T/powerplan.sh compare; sleep 3; has $PP_HOME/powerplan.log "waiting for a game (on screen: pkg:com.cocoon.fe)" arm
 $SH $T/powerplan.sh compare | grep -q "Battery test: waiting" && pass=$((pass+1)) || { fail=$((fail+1)); echo "FAIL second press"; }
 core gambatte; app com.retroarch.aarch64; for i in $(seq 60); do [ -s $PP_HOME/compare.txt ] && break; sleep 1; done
-has $PP_HOME/compare.txt "light    260 mA   7.3 h" own-copy; has $PP_HOME/compare.txt "Best for this game: light2" best; has $PP_HOME/learned "core:gambatte light2" learned; has $PP_HOME/powerplan.log "test: finished" stage
+has $PP_HOME/compare.txt "light    260 mA   7.3 h" own-copy; has $PP_HOME/compare.txt "Best for this game: light2" best; has $PP_HOME/learned "core:gambatte light2" learned; has $PP_HOME/powerplan.log "test: finished" stage; has $T/calls "am broadcast --include-stopped-packages -n com.artifact.powerplan/.EngineReceiver" "app told"
 has $PP_OUT/compare.txt "mid " compare; hasnt $PP_OUT/compare.txt WARNING compare
 sleep 3; is $Q/policy0/scaling_governor schedutil after-compare; is $C/cpu6/online 0 after-compare; is $Q/policy0/scaling_max_freq 2002000 learned-applied
 # RetroArch whose core cannot be read still gets tested; going to sleep cancels cleanly

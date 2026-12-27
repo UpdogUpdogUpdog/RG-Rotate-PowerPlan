@@ -47,19 +47,25 @@ class NowPage(app: MainActivity) : Page(app) {
     }
 
     override fun refresh(status: Status?) {
-        val alive = app.engineAlive() && status != null
+        val checking = app.stillChecking()
+        val alive = app.engineAlive() && status != null || checking
         if (status != null && status.saving != saving && toggle.on == saving) saving = status.saving
         toggle.on = saving
         dial.show(
             status?.percent ?: 0, if (status?.charging == true) "Charging" else "Charge left", alive && saving
         )
         when {
+            checking -> state.say("Checking…", Palette.MUTED)
             !alive -> state.say("Not running", Palette.BAD)
             saving -> state.say("Saving power", Palette.GOOD)
             else -> state.say("Saving is off", Palette.MUTED)
         }
         val left = status?.hoursLeft()
-        if (left != null) {
+        if (checking) {
+            big.say("…")
+            unit.say("Reading the battery")
+            draw.say("")
+        } else if (left != null) {
             big.say("%.1f h".format(left.first))
             unit.say("of ${Names.game(left.second.game)} left")
             draw.say(if (status.charging) "Plugged in" else "This screen: ${status.milliamps} mA")
@@ -124,6 +130,7 @@ class TestPage(app: MainActivity) : Page(app) {
         if (stage.isEmpty()) {
             stage = "waiting"
             app.send("compare")
+            app.askToNotify()
         } else {
             stage = ""
             app.send("cancel")
@@ -376,7 +383,7 @@ class CheckPage(app: MainActivity) : Page(app) {
         if (done) return
         val text = Mailbox.read(app, "selftest")
         if (text == null) {
-            if (!app.engineAlive()) title.say("PowerPlan isn't running")
+            if (!app.engineAlive() && !app.stillChecking()) title.say("PowerPlan isn't running")
             return
         }
         done = true

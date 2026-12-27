@@ -708,7 +708,7 @@ compare_run() {
   # A copy where a file manager can reach it. The app shows the result either way.
   if _e=$( { mkdir -p "$OUT" && cp "$res" "$OUT/compare.txt"; } 2>&1 ); then chown -R media_rw:media_rw "$OUT" 2>/dev/null
   else log "test: could not copy to Download: $_e"; fi
-  [ -z "$R" ] && am broadcast -n "$APP/.EngineReceiver" -a "$APP.TEST_DONE" >/dev/null 2>&1
+  tell_app
   return 0
 }
 
@@ -831,6 +831,12 @@ dump() {
       echo "$_k $_r"
     done | head -n 40
   echo "[end]"
+}
+
+# GammaOS force-stops an app on leaving it, and Android withholds messages from stopped apps unless told not to.
+tell_app() {
+  am broadcast --include-stopped-packages -n "$APP/.EngineReceiver" -a "$APP.TEST_DONE" >/dev/null 2>&1
+  return 0
 }
 
 write_status() {
@@ -1047,6 +1053,7 @@ case ${1:-status} in
   dump) dump ;;
   selftest) selftest ;;
   takeover) takeover ;;
+  notify) tell_app ;;
   cfg) set_cfg "$2" "$3" ;;
   rule) set_rule "$2" "$3" ;;
   cancel) rm -f "${H:?}/run/arm"; : > "$H/run/cancel"; echo ok ;;

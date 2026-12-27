@@ -4,6 +4,9 @@
 
 - Notices when Magisk is blocking PowerPlan, opens Magisk's Superuser list for you and checks again when you come back
 - Warns you before Magisk's timed prompt appears
+- The "Battery test finished" notification arrives even after GammaOS has fully closed the app, and so do engine updates
+- Asks about notifications when you start a battery test, which is when it needs them, instead of at the end of setup
+- Says "Checking…" instead of "Not running" for the first seconds after opening the app
 - Permission boxes and other Android screens count as menus and no longer show up under Games
 
 ## 1.0.0

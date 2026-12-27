@@ -118,6 +118,17 @@ adb shell cat $E/powerplan.log > out/engine.log
 adb install -r app-debug.apk >/dev/null; sleep 20
 adb shell cat $E/powerplan.log | grep -q "updating the engine" && ok "an app update updates the engine" || bad "engine not updated with the app"
 adb shell cat $E/powerplan.log | tail -3
+# The same when the app was fully closed first, as GammaOS does. Android then tells the app nothing about its update.
+adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
+adb shell am force-stop $PKG; sleep 1; adb shell "sh $E/bin/powerplan.sh notify"; sleep 9
+adb shell dumpsys notification --noredact | grep -A30 "pkg=$PKG" | grep -q "Battery test finished" && ok "a closed app still announces a finished test" || bad "no notification from a closed app"
+adb shell cmd statusbar expand-notifications; sleep 2; shot 52-notification; adb shell cmd statusbar collapse
+adb shell "sed -i 's/^VERSION=.*/VERSION=0.0.1/' $E/bin/powerplan.sh; sh $E/bin/powerplan.sh stop; sleep 8; sh $E/bin/powerplan.sh start"; adb shell am force-stop $PKG; sleep 3
+adb shell am start -W -n $PKG/.MainActivity >/dev/null; sleep 25
+adb shell am force-stop $PKG; sleep 25; adb shell am start -W -n $PKG/.MainActivity >/dev/null; shot 53-just-opened
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml | grep -q "Not running" && bad "says Not running right after opening" || ok "no false alarm right after opening"
+sleep 14; adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml | grep -q "Saving power" && ok "then shows that it is saving power" || bad "status did not arrive"
+adb shell "grep ^VERSION= $E/bin/powerplan.sh" | grep -q 0.0.1 && bad "an old engine stayed after opening the app" || ok "opening the app updates an old engine"
 # Sleep and wake
 adb shell input keyevent KEYCODE_SLEEP; sleep 25; adb shell input keyevent KEYCODE_WAKEUP; sleep 6
 adb shell cat $E/powerplan.log > out/engine.log; adb shell dumpsys deviceidle | grep -E 'mForceIdle|mState=' | tee out/doze.txt
