@@ -163,14 +163,14 @@ adb install -r -g app-debug.apk >/dev/null; adb shell am start -W -n $PKG/.MainA
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml | grep -q "Magisk asks about superuser" && ok "warned before Magisk asks" || bad "no warning about Magisk"
 tap "Set up"; sleep 5; shot 61-magisk-prompt; sleep 14; shot 62-magisk-blocked
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml | grep -q "Magisk is blocking PowerPlan" && ok "a missed prompt is explained" || bad "blocked page not shown"
-tap "Open Magisk"; sleep 8; shot 63-magisk-superuser
+tap "Open Magisk"; sleep 6; tap "Allow" 4; sleep 3; shot 63-magisk-superuser   # "Allow" is Magisk asking about its own notifications
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb pull /sdcard/ui.xml out/magisk.xml >/dev/null
 at=$(python3 - <<'P'
 import re,xml.etree.ElementTree as E
 r=E.parse('out/magisk.xml').getroot()
 if any(n.get('text')=='PowerPlan' for n in r.iter('node')):
     for n in r.iter('node'):
-        if n.get('checkable')=='true' and 'Switch' in n.get('class',''):
+        if n.get('checkable')=='true':
             a=list(map(int,re.findall(r'\d+',n.get('bounds')))); print((a[0]+a[2])//2,(a[1]+a[3])//2); break
 P
 )
