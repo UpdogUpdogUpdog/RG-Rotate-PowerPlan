@@ -9,7 +9,11 @@ import java.util.concurrent.TimeUnit
  * Magisk's prompt refuses by itself when its timer runs out, stores that for good, and never asks again.
  */
 object Magisk {
-    enum class State { ABSENT, APP_ONLY, ACTIVE }
+    /**
+     * NO_APP: Magisk runs but its app is missing, or hidden under another name. Nobody can answer its prompt
+     * then, and a newcomer may never have heard of it, so setup treats that like having no Magisk at all.
+     */
+    enum class State { ABSENT, APP_ONLY, NO_APP, ACTIVE }
 
     private const val PACKAGE = "com.topjohnwu.magisk"
 
@@ -21,17 +25,15 @@ object Magisk {
             if (!process.waitFor(4, TimeUnit.SECONDS)) process.destroyForcibly()
             process.inputStream.bufferedReader().readText()
         }.getOrDefault("")
-        return when {
-            isMagisk(version) -> State.ACTIVE
-            hasApp(context) -> State.APP_ONLY
-            else -> State.ABSENT
-        }
+        return state(isMagisk(version), hasApp(context))
     }
+
+    fun state(runs: Boolean, app: Boolean) =
+        if (runs) (if (app) State.ACTIVE else State.NO_APP) else if (app) State.APP_ONLY else State.ABSENT
 
     fun isMagisk(version: String) = version.trim().endsWith(":MAGISKSU")
 
-    /** False as well when the player has hidden the Magisk app under another name. */
-    fun hasApp(context: Context) = context.packageManager.getLaunchIntentForPackage(PACKAGE) != null
+    private fun hasApp(context: Context) = context.packageManager.getLaunchIntentForPackage(PACKAGE) != null
 
     /** Opens the Magisk app on its Superuser page. It only reads that wish when it starts afresh. */
     fun open(context: Context) {

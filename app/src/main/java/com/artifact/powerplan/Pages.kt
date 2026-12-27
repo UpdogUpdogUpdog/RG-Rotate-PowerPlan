@@ -1,11 +1,13 @@
 package com.artifact.powerplan
 
+import android.content.Context
+import android.text.format.DateFormat
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
-import java.time.LocalDate
+import java.time.LocalTime
 import java.time.MonthDay
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
@@ -95,14 +97,16 @@ class NowPage(app: MainActivity) : Page(app) {
     private fun lastRow(alive: Boolean, latest: Event?): View = when {
         !alive -> kit.row("Start PowerPlan again", "The part that saves power has stopped") { app.openOverlay(SetupPage(app)) }
         latest == null -> kit.row("What it's doing", "Play something and it shows up here") { app.openOverlay(ActivityPage(app)) }
-        else -> kit.row(latest.text, "${latest.moment()}  ·  See everything it did") { app.openOverlay(ActivityPage(app)) }
+        else -> kit.row(latest.text, "${latest.moment(app)}  ·  See everything it did") { app.openOverlay(ActivityPage(app)) }
     }
 }
 
-private fun Event.moment(): String {
-    val today = LocalDate.now()
+private fun Event.moment(context: Context): String {
+    val clock = runCatching {
+        LocalTime.parse(time).format(DateTimeFormatter.ofPattern(if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm a"))
+    }.getOrDefault(time)
     val date = runCatching { MonthDay.parse("--$day") }.getOrNull()
-    return if (date == null || date == MonthDay.from(today)) time else "${date.format(DateTimeFormatter.ofPattern("MMM d"))}, $time"
+    return if (date == null || date == MonthDay.now()) clock else "${date.format(DateTimeFormatter.ofPattern("MMM d"))}, $clock"
 }
 
 /** The engine's own diary, so that nobody has to take it on trust. */
@@ -117,7 +121,7 @@ class ActivityPage(app: MainActivity) : ListPage(app) {
         val events = status?.events.orEmpty()
         heading.say(if (events.isEmpty()) "Nothing yet" else "What PowerPlan did")
         note.say("Wi-Fi and Bluetooth are left alone while charging.")
-        fill(events) { events.map { event -> kit.row(event.text, end = kit.text(event.moment(), 14, Palette.MUTED)) { } } }
+        fill(events) { events.map { event -> kit.row(event.text, end = kit.text(event.moment(app), 14, Palette.MUTED)) { } } }
     }
 }
 

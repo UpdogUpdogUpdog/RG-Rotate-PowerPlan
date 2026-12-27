@@ -75,6 +75,8 @@ class StatusTest {
         assertEquals(true, Magisk.isMagisk("30.6:MAGISKSU\n"))
         assertEquals(false, Magisk.isMagisk("su: invalid uid/gid '-v'"))
         assertEquals(false, Magisk.isMagisk(""))
+        assertEquals(Magisk.State.ACTIVE, Magisk.state(runs = true, app = true))
+        assertEquals(Magisk.State.NO_APP, Magisk.state(runs = true, app = false))
     }
 
     @Check fun tellsWhatHappened() {

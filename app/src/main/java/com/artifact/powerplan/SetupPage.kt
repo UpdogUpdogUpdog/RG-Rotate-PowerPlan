@@ -108,20 +108,18 @@ class SetupPage(app: MainActivity, private val preview: Stage? = null) : Page(ap
             }
             Stage.LOOKING -> say("Looking for access…", "If a box asks whether PowerPlan can have superuser rights, choose Grant before its timer runs out.")
             Stage.MAGISK -> {
-                val canOpen = preview != null || Magisk.hasApp(app)
                 say(
                     if (blockedBefore) "Still blocked by Magisk" else "Magisk is blocking PowerPlan",
                     "Magisk says no by itself when nobody answers in time, and then it stops asking.\n\n" +
-                        (if (canOpen) "Open Magisk and switch PowerPlan on in its Superuser list." else "Open your Magisk app, choose Superuser and switch PowerPlan on.") +
-                        " Then come back here.",
+                        "Open Magisk and switch PowerPlan on in its Superuser list. Then come back here.",
                 )
                 blockedBefore = true
-                if (canOpen) button("Open Magisk") {
+                button("Open Magisk") {
                     atMagisk = true
                     Magisk.open(app)
                 }
                 val pair = kit.line()
-                pair.addView(kit.button("Try again", primary = !canOpen) { lookForRoot() }, kit.place(width = 0, weight = 1f))
+                pair.addView(kit.button("Try again", primary = false) { lookForRoot() }, kit.place(width = 0, weight = 1f))
                 pair.addView(kit.button("Use Shizuku", primary = false) { go(Stage.NO_ROOT) }, kit.place(width = 0, weight = 1f, left = 6))
                 buttons.addView(pair, kit.place(top = 6))
             }
@@ -132,8 +130,12 @@ class SetupPage(app: MainActivity, private val preview: Stage? = null) : Page(ap
                     go(Stage.INSTALL)
                     refresh(app.status)
                 }
-                button("I use Magisk: try again", primary = false) { lookForRoot() }
-                if (magisk == Magisk.State.APP_ONLY) note("The Magisk app is installed, but Magisk itself isn't active, so it can't give access.")
+                button("I already have root: try again", primary = false) { lookForRoot(insist = true) }
+                when (magisk) {
+                    Magisk.State.APP_ONLY -> note("The Magisk app is installed, but Magisk itself isn't active, so it can't give access.")
+                    Magisk.State.NO_APP -> note("Hidden your Magisk app? Choose \"I already have root\".", Palette.MUTED)
+                    else -> Unit
+                }
             }
             Stage.INSTALL -> {
                 say("Install Shizuku", "PowerPlan downloads it straight from its developers and checks that it's genuine. Your Rotate will ask you to confirm.")
@@ -200,7 +202,7 @@ class SetupPage(app: MainActivity, private val preview: Stage? = null) : Page(ap
         if (!buttons.isInTouchMode) buttons.post { buttons.getFocusables(View.FOCUS_FORWARD).firstOrNull()?.requestFocus() }
     }
 
-    private fun note(text: String) = extra.addView(kit.text(text, 14, Palette.AMBER), kit.place(top = 2))
+    private fun note(text: String, color: Int = Palette.AMBER) = extra.addView(kit.text(text, 14, color), kit.place(top = 2))
 
     /** Said before the prompt appears, because the prompt itself covers the screen and is on a timer. */
     private fun warnAboutMagisk() = Root.worker.execute {
@@ -219,12 +221,13 @@ class SetupPage(app: MainActivity, private val preview: Stage? = null) : Page(ap
         return line
     }
 
-    private fun lookForRoot() {
+    /** Without its app Magisk cannot ask anyone, and a request would only make it install one. So insist first. */
+    private fun lookForRoot(insist: Boolean = false) {
         go(Stage.LOOKING)
         if (preview != null) return
         Root.worker.execute {
-            val found = Root.viaSu()
             magisk = Magisk.state(app)
+            val found = if (magisk == Magisk.State.NO_APP && !insist) null else Root.viaSu()
             app.runOnUiThread {
                 shell = found
                 go(

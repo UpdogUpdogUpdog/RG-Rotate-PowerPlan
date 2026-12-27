@@ -119,12 +119,15 @@ adb install -r app-debug.apk >/dev/null; sleep 20
 adb shell cat $E/powerplan.log | grep -q "updating the engine" && ok "an app update updates the engine" || bad "engine not updated with the app"
 adb shell cat $E/powerplan.log | tail -3
 # The Quick Settings tile, with the app fully closed as GammaOS leaves it
-adb shell cmd statusbar add-tile $PKG/.SaverTile; adb shell am force-stop $PKG; adb shell input keyevent KEYCODE_HOME; sleep 2
+tiles=$(adb shell settings get secure sysui_qs_tiles | tr -d '\r'); adb shell "settings put secure sysui_qs_tiles 'custom($PKG/.SaverTile),internet,bt'"; sleep 3; adb shell am force-stop $PKG; adb shell input keyevent KEYCODE_HOME; sleep 2
 adb shell cmd statusbar expand-settings; sleep 9; shot 54-tile-on
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml | grep -q "PowerPlan. Saving power" && ok "the tile shows that it is saving" || bad "tile: $(adb shell cat /sdcard/ui.xml | grep -o 'PowerPlan[^\"]*' | head -3 | tr '\n' ' ')"
 adb shell cmd statusbar click-tile $PKG/.SaverTile; sleep 7; shot 55-tile-off; adb shell cat $E/mode | grep -q off && ok "the tile turns it off" || bad "tile off"
 adb shell cmd statusbar click-tile $PKG/.SaverTile; sleep 7; adb shell cat $E/mode | grep -q auto && ok "the tile turns it on" || bad "tile on"
-adb shell cmd statusbar collapse; adb shell cmd statusbar remove-tile $PKG/.SaverTile
+adb shell cmd statusbar collapse; adb shell "settings put secure sysui_qs_tiles '$tiles'"
+adb shell am force-stop $PKG; adb shell "sed -i 's/name=\"tile\" value=\"true\"/name=\"tile\" value=\"false\"/' /data/data/$PKG/shared_prefs/powerplan.xml"
+adb shell am start -W -n $PKG/.MainActivity >/dev/null; sleep 5; shot 56-tile-offer; tap "Add tile" 5 && ok "offers its tile once" || bad "tile not offered"; sleep 2
+adb shell am force-stop $PKG; adb shell am start -W -n $PKG/.MainActivity >/dev/null; sleep 5; tap "Add tile" 1 >/dev/null && bad "offers its tile again" || ok "and only once"
 # The same when the app was fully closed first, as GammaOS does. Android then tells the app nothing about its update.
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
 adb shell am force-stop $PKG; sleep 1; adb shell "sh $E/bin/powerplan.sh notify"; sleep 9
@@ -161,6 +164,11 @@ adb shell su -v; adb shell "ls $OLD" 2>&1 | grep -q "No such file" && ok "Magisk
 adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard
 adb install -r -g app-debug.apk >/dev/null; adb shell am start -W -n $PKG/.MainActivity >/dev/null; sleep 5; shot 60-magisk-welcome
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml | grep -q "Magisk asks about superuser" && ok "warned before Magisk asks" || bad "no warning about Magisk"
+# Magisk running without its app, as a newcomer may have it: straight to Shizuku, with no talk of opening Magisk
+adb shell pm disable-user --user 0 com.topjohnwu.magisk >/dev/null; adb shell am start -W -S -n $PKG/.MainActivity >/dev/null; sleep 5
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml | grep -q "Magisk" && bad "Magisk mentioned to a newcomer" || ok "a newcomer sees nothing about Magisk"
+tap "Set up"; sleep 10; shot 60b-magisk-without-app; adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml | grep -q "Set up Shizuku" && ok "and is led to Shizuku" || bad "not led to Shizuku"
+adb shell pm enable com.topjohnwu.magisk >/dev/null; adb shell am start -W -S -n $PKG/.MainActivity >/dev/null; sleep 5
 tap "Set up"; sleep 5; shot 61-magisk-prompt; sleep 14; shot 62-magisk-blocked
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml | grep -q "Magisk is blocking PowerPlan" && ok "a missed prompt is explained" || bad "blocked page not shown"
 tap "Open Magisk"; sleep 6; tap "Allow" 4; sleep 3; shot 63-magisk-superuser   # "Allow" is Magisk asking about its own notifications
@@ -178,7 +186,7 @@ P
 [ -n "$at" ] && adb shell input tap $at; sleep 3; shot 64-magisk-allowed
 adb shell am start -W -n $PKG/.MainActivity >/dev/null; sleep 8; shot 65-magisk-back
 tap "No, turn it off while I play" 10 && ok "carries on by itself after coming back" || bad "did not carry on"
-sleep 30; shot 66-magisk-done; tap "Done"; sleep 5; shot 67-tile-offer; tap "Add tile" 5 && ok "offers its tile after setup" || bad "tile not offered"; sleep 3; shot 68-now
+sleep 30; shot 66-magisk-done
 adb shell cat $E/powerplan.log | tee out/via-magisk.txt | tail -3; grep -q "start 1" out/via-magisk.txt && ok "engine installed through Magisk" || bad "engine not installed through Magisk"
 adb shell "ls /data/adb/service.d/powerplan.sh" 2>&1 | grep -q "No such" && bad "no boot script" || ok "Magisk will start it at boot"
 adb logcat -d -s AndroidRuntime:E > out/crashes.txt; cat out/crashes-before.txt >> out/crashes.txt; grep -q "$PKG" out/crashes.txt && bad "the app crashed" || ok "no crashes"
