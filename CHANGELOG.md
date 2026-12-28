@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.0.2
 
+- Android's background Wi-Fi scanning is off in every game, even if you turned Wi-Fi off yourself or the charger is in. It comes back when you leave the game, if it was on before
 - The Quick Settings tile no longer goes grey and says "Not running" while a battery test is measuring. It says "Battery test running"
+- Warns you when a charger puts in more than 10 W, or more than 5 V: the Rotate is rated for 5 V, 2 A. The Now tab shows roughly how many watts are going in
 
 ## 1.0.1
 

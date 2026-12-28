@@ -44,6 +44,7 @@ class MainActivity : Activity() {
     private var overlay: Page? = null
     private var asked = 0
     private var checkedEngine = false
+    private var askedToNotify = false
     @Volatile private var patience = 0L
     private var demo: String? = null
     var status: Status? = null
@@ -232,6 +233,13 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 33 && demo == null &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+    }
+
+    /** For a page that refreshes every second. */
+    fun askToNotifyOnce() {
+        if (askedToNotify) return
+        askedToNotify = true
+        askToNotify()
     }
 
     fun share(text: String) = startActivity(

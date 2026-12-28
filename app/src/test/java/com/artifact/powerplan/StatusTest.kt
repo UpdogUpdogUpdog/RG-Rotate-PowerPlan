@@ -103,6 +103,20 @@ class StatusTest {
         assertFalse(Status.parse("test=\n").measuring)
     }
 
+    @Check fun warnsAboutAStrongCharger() {
+        assertNull(status.chargerWarning)
+        val plugged = Demo.SAMPLE.replace("charging=0", "charging=1\n" + Demo.STRONG_CHARGER)
+        val strong = Status.parse(plugged)
+        assertEquals(10.6f, strong.inputWatts, 0.001f)
+        assertEquals("Charger is over 10 W", strong.chargerWarning!!.first)
+        assertTrue(strong.chargerWarning!!.second.startsWith("Reached about 11.2 W"))
+        assertTrue(Charger.warning("voltage", 9000)!!.second.startsWith("It supplies 9.0 V"))
+        // Unplugged again, or an engine from before this existed
+        assertNull(Status.parse(plugged.replace("charging=1", "charging=0")).chargerWarning)
+        val events = Status.parse("[events]\n12-27 13:40:00 charger: about 10600 mW, above 10000\n12-27 13:41:00 charger: 9000 mV, above 5500\n").events
+        assertEquals(listOf("Charger voltage was too high", "Charger went over 10 W"), events.map { it.text })
+    }
+
     @Check fun knowsWhatIsPlaying() {
         assertNull(status.playing)
         val inGame = Status.parse(Demo.SAMPLE.replace("active=ui pkg:com.artifact.powerplan", "active=light core:mgba"))

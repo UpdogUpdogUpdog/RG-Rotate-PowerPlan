@@ -38,6 +38,16 @@ data class Sleep(
 /** Something the engine did, in plain words. */
 data class Event(val day: String, val time: String, val text: String)
 
+/** What to say about a charger that is stronger than the 5 V, 2 A the Rotate is rated for. */
+object Charger {
+    /** A title and a line under it, or null when all is well. */
+    fun warning(kind: String?, peak: Int): Pair<String, String>? = when (kind) {
+        "power" -> "Charger is over 10 W" to "Reached about %.1f W. Use a 5 V, 2 A charger".format(peak / 1000f)
+        "voltage" -> "Charger voltage is too high" to "It supplies %.1f V. Use a 5 V, 2 A charger".format(peak / 1000f)
+        else -> null
+    }
+}
+
 /** What the engine last wrote to its status file. Pure text parsing, so it is tested without a device. */
 class Status(
     val values: Map<String, String>,
@@ -58,6 +68,12 @@ class Status(
     val charging get() = values["charging"] == "1"
     val percent get() = values["pct"]?.toIntOrNull() ?: 0
     val milliamps get() = values["ma"]?.toIntOrNull() ?: 0
+
+    /** Roughly what the charger supplies, in watts. Worked out by the engine, because nothing in the Rotate measures it. */
+    val inputWatts get() = number("input_mw") / 1000f
+
+    /** Set once a charger went past what the Rotate is rated for, until it is unplugged. */
+    val chargerWarning get() = Charger.warning(values["input_high"], number("input_peak"))?.takeIf { charging }
     val testStage get() = values["test"].orEmpty()
     /** A battery test is trying its settings right now, rather than waiting for a game. */
     val measuring get() = testStage.startsWith("measuring ")
@@ -134,6 +150,8 @@ class Status(
                 what.startsWith("off: ") -> "Saving turned off"
                 what.startsWith("on: ") -> "Saving turned on"
                 what.endsWith("stepping up") -> "${Names.game(key)} got more power"
+                what.startsWith("charger: about") -> "Charger went over 10 W"
+                what.startsWith("charger: ") -> "Charger voltage was too high"
                 what == "test: finished" -> "Battery test finished"
                 else -> return null
             }

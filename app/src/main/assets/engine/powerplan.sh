@@ -4,7 +4,7 @@
 # Runs under Android's mksh, whose arithmetic is 32-bit signed: keep every product below 2^31.
 # PP_ROOT / PP_HOME redirect all paths, so the logic can be tested off-device.
 
-VERSION=1.0.1
+VERSION=1.0.2
 APP=com.artifact.powerplan
 R=${PP_ROOT:-}
 H=${PP_HOME:-/data/adb/powerplan}
@@ -33,6 +33,8 @@ LOW_CLOCKS_IN_SLEEP=1  # for the short awake spells; a suspended chip has no clo
 FORCE_DOZE=1
 SLEEP_GRACE=10         # seconds of screen-off before the sleep steps run
 BATTERY_MAH=1900       # capacity in the stock device tree (advertised as 2000)
+INPUT_MAX_MW=10000     # the Rotate is rated for a 5 V, 2 A charger
+INPUT_MAX_MV=5500      # the most a 5 V USB charger may supply
 
 # CPU kHz, GPU Hz, RAM MHz. Voltages are the stock T618 table:
 #   A55 0.756 V to 1144 MHz, 0.891 V at 1536, 0.991 V at 1820, 1.050 V at 2002
@@ -115,6 +117,54 @@ draw_ma() {
 
 capacity() { PCT=0; for _d in "$R"/sys/class/power_supply/*; do
   rd "$_d/capacity" && isnum "$_V" && { PCT=$_V; return 0; }; done; return 1; }
+
+# ---- the charger ------------------------------------------------------------
+# Nothing in the Rotate measures the current coming in: its charging chip (AW32257) has no meter. So input
+# power is worked out from what goes into the battery, plus what the Rotate used before it was plugged in,
+# plus what the charging chip loses as heat. The voltage coming in is measured, by the battery gauge.
+reset_input() { IN_MW=0; IN_MV=0; IN_OVER=0; IN_HIGH=; IN_PEAK=0; }
+
+milli() { # node -> MILLI; the kernel reports millionths, some vendor nodes thousandths
+  MILLI=0; rd "$1" && isnum "$_V" || return 1
+  MILLI=$_V; [ "$MILLI" -ge 100000 ] && MILLI=$((MILLI / 1000))
+  return 0
+}
+
+read_input() { # sets IN_MW and IN_MV; only makes sense while plugged in
+  IN_MW=0; IN_MV=0
+  [ -n "$BATT" ] || return 1
+  milli "$BATT/constant_charge_voltage" && IN_MV=$MILLI   # this gauge reports the charger's voltage here
+  draw_ma && milli "$BATT/voltage_now" || return 1
+  rd "$BATT/current_now"; _s=+; case $_V in -*) _s=- ;; esac
+  [ "$_s" = "$DRAIN" ] && MA=$((-MA))                     # the battery is still being used up
+  _ma=$((MA + LOAD)); [ "$_ma" -gt 0 ] && [ "$_ma" -lt 20000 ] && [ "$MILLI" -lt 6000 ] || return 1
+  IN_MW=$((_ma * MILLI / 900))                            # about 90% of what comes in gets through
+}
+
+watch_input() { # on every pass; unplugged it only looks now and then
+  if [ "$in_plugged" = 0 ]; then in_tick=$((in_tick + 1)); [ $((in_tick % 4)) = 1 ] || return 0; fi
+  if ! plugged; then
+    [ "$in_plugged" = 1 ] && { in_plugged=0; reset_input; return 0; }   # the gauge may lag behind the plug
+    if draw_ma && [ "$MA" -gt 0 ]; then
+      rd "$BATT/current_now"; DRAIN=+; case $_V in -*) DRAIN=- ;; esac
+      if [ "$LOAD" = 0 ]; then LOAD=$MA; else LOAD=$(((LOAD * 3 + MA) / 4)); fi
+    fi
+    return 0
+  fi
+  in_plugged=1; read_input
+  _hi=
+  [ "$IN_MW" -gt "$INPUT_MAX_MW" ] && _hi=power
+  [ "$IN_MV" -gt "$INPUT_MAX_MV" ] && _hi=voltage
+  # Three in a row, so that a spike does not raise an alarm.
+  if [ -n "$_hi" ]; then IN_OVER=$((IN_OVER + 1)); else IN_OVER=0; fi
+  [ -n "$IN_HIGH" ] && [ "$IN_HIGH" = power ] && [ "$IN_MW" -gt "$IN_PEAK" ] && IN_PEAK=$IN_MW
+  [ "$IN_OVER" -ge 3 ] && [ -z "$IN_HIGH" ] || return 0
+  # Said once per plug-in, and kept until the charger is unplugged.
+  IN_HIGH=$_hi
+  if [ "$_hi" = voltage ]; then IN_PEAK=$IN_MV; log "charger: $IN_MV mV, above $INPUT_MAX_MV"
+  else IN_PEAK=$IN_MW; log "charger: about $IN_MW mW, above $INPUT_MAX_MW"; fi
+  tell_app CHARGER_HIGH --es kind "$IN_HIGH" --ei peak "$IN_PEAK"
+}
 
 # ---- applying a profile -----------------------------------------------------
 set_policy() { # dir max_khz
@@ -459,7 +509,7 @@ sleep_cycle() {
   wake_sources "$H/run/ws0"; : > "$H/run/wakes"
   quiet=0; awake=0; was_plugged=0; held=; first=; naps=0; prev=$NOW
   while ! screen_on; do
-    plugged && was_plugged=1
+    plugged && { was_plugged=1; watch_input; }
     if [ "$quiet" = 0 ] && [ "$awake" -ge "$SLEEP_GRACE" ]; then
       rx_packets
       if plugged; then held=charging
@@ -531,11 +581,13 @@ daemon() {
   log "start $VERSION gpu=${GPU##*/} ram=${DDR##*/} gauge=${BATT##*/} home=$HOMEAPP"
   now; began=$NOW; ACTIVE=; LASTKEY=; LASTPIDS=x; tick=0; kept=; yield=0; total_awake=0; MODE=auto; _lastdoze=
   up=0; bump_until=0; hold=180; ingame=0; outgame=0; was_off=; reset_watch
+  LOAD=0; DRAIN=-; in_tick=0; in_plugged=0; reset_input
 
   while :; do
     now
     [ "$strikes" != -1 ] && [ $((NOW - began)) -ge 120 ] && { echo 0 > "$H/strikes"; strikes=-1; }
     if ! screen_on; then sleep_cycle; LASTPIDS=x; reset_watch; continue; fi
+    watch_input     # before the off switch: a charger that is too strong matters either way
     if [ "$snapped" = 0 ]; then
       # GammaOS lowers its clocks while the screen is off, so record them only once it is on and
       # settled. The launcher is also not known until the first unlock.
@@ -735,7 +787,7 @@ compare_run() {
   # A copy where a file manager can reach it. The app shows the result either way.
   if _e=$( { mkdir -p "$OUT" && cp "$res" "$OUT/compare.txt"; } 2>&1 ); then chown -R media_rw:media_rw "$OUT" 2>/dev/null
   else log "test: could not copy to Download: $_e"; fi
-  tell_app
+  tell_app TEST_DONE
   return 0
 }
 
@@ -785,6 +837,16 @@ doctor() {
   capacity; draw_ma; if plugged; then echo "  $PCT%, charging"; else echo "  $PCT%, drawing $MA mA now"; fi
   [ -z "$BATT" ] && warn "No current reading, so powerplan compare cannot run."
   [ -n "$BL" ] && rd "$BL/brightness" && { _n=$_V; rd "$BL/max_brightness" && echo "  backlight $_n of $_V"; }
+
+  # Every reading each supply offers, to tell what a charger is really doing.
+  for _d in "$R"/sys/class/power_supply/*; do
+    _l=
+    for _n in type online status voltage_now current_now input_current_now input_current_limit constant_charge_voltage constant_charge_current; do
+      rd "$_d/$_n" && _l="$_l $_n=$_V"
+    done
+    [ -n "$_l" ] && echo "  ${_d##*/}:$_l"
+  done
+  [ "${IN_MW:-0}" -gt 0 ] && echo "  charger supplies about $IN_MW mW (worked out, not measured)"
 
   echo; echo "SLEEP"
   _e=$(cmd deviceidle enabled deep 2>/dev/null)
@@ -843,6 +905,7 @@ dump() {
   capacity; echo "pct=$PCT"
   if plugged; then echo "charging=1"; else echo "charging=0"; fi
   draw_ma; echo "ma=$MA"
+  echo "input_mw=${IN_MW:-0}"; echo "input_mv=${IN_MV:-0}"; echo "input_high=$IN_HIGH"; echo "input_peak=${IN_PEAK:-0}"
   rd "$H/run/compare"; echo "test=$_V"
   rd "$H/strikes"; echo "strikes=${_V:-0}"
   echo "module=$(old_module)"; if [ -x "$BOOTD/powerplan.sh" ]; then echo "boot=ok"; else echo "boot=none"; fi
@@ -857,13 +920,14 @@ dump() {
       case $_k in pkg:*) lookup "$_k" && [ "$PROFILE" = ui ] && continue ;; esac   # menus are not games
       echo "$_k $_r"
     done | head -n 40
-  echo "[events]"; grep -hE ' (start [0-9]|off: clocks|on: setting|sleep: (off|on): |test: finished$|Wi-Fi( scanning| and scanning)? back on$)| -> (light2|light|mid|heavy) |: Wi-Fi( scanning| and scanning)? off while playing$|, stepping up$' "$H/powerplan.log" 2>/dev/null | tail -n 40
+  echo "[events]"; grep -hE ' (start [0-9]|off: clocks|on: setting|sleep: (off|on): |test: finished$|Wi-Fi( scanning| and scanning)? back on$)| -> (light2|light|mid|heavy) | charger: |: Wi-Fi( scanning| and scanning)? off while playing$|, stepping up$' "$H/powerplan.log" 2>/dev/null | tail -n 40
   echo "[end]"
 }
 
 # GammaOS force-stops an app on leaving it, and Android withholds messages from stopped apps unless told not to.
-tell_app() {
-  am broadcast --include-stopped-packages -n "$APP/.EngineReceiver" -a "$APP.TEST_DONE" >/dev/null 2>&1
+tell_app() { # what happened, then any details
+  _what=$1; shift
+  am broadcast --include-stopped-packages -n "$APP/.EngineReceiver" -a "$APP.$_what" "$@" >/dev/null 2>&1
   return 0
 }
 
@@ -1081,7 +1145,7 @@ case ${1:-status} in
   dump) dump ;;
   selftest) selftest ;;
   takeover) takeover ;;
-  notify) tell_app ;;
+  notify) shift; tell_app "${@:-TEST_DONE}" ;;
   cfg) set_cfg "$2" "$3" ;;
   rule) set_rule "$2" "$3" ;;
   cancel) rm -f "${H:?}/run/arm"; : > "$H/run/cancel"; echo ok ;;
