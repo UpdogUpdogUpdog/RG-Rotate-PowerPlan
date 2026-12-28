@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.3
+
+- A normal 5 V, 2 A charger no longer sets off the 10 W warning. The estimate counted more current than the charging chip lets through
+- The warning about a charger above 5 V now works on the Rotate. It was looking for the voltage in the wrong place
+
 ## 1.0.2
 
 - Android's background Wi-Fi scanning is off in every game, even if you turned Wi-Fi off yourself or the charger is in. It comes back when you leave the game, if it was on before

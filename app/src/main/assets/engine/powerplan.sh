@@ -4,7 +4,7 @@
 # Runs under Android's mksh, whose arithmetic is 32-bit signed: keep every product below 2^31.
 # PP_ROOT / PP_HOME redirect all paths, so the logic can be tested off-device.
 
-VERSION=1.0.2
+VERSION=1.0.3
 APP=com.artifact.powerplan
 R=${PP_ROOT:-}
 H=${PP_HOME:-/data/adb/powerplan}
@@ -75,7 +75,7 @@ trim_log() {
 }
 
 find_nodes() {
-  GPU=; DDR=; BL=; BATT=; CHG=; _any=
+  GPU=; DDR=; BL=; BATT=; CHG=; VBUS=; ICHG=; _any=
   for _d in "$R"/sys/class/devfreq/*; do
     case ${_d##*/} in
       *gpu*|*mali*) GPU=$_d ;;
@@ -86,6 +86,9 @@ find_nodes() {
   for _d in "$R"/sys/class/power_supply/*; do
     [ -z "$BATT" ] && rd "$_d/current_now" && [ "$_V" != 0 ] && BATT=$_d
     [ -z "$_any" ] && [ -r "$_d/current_now" ] && _any=$_d
+    # The gauge chip reports the charger's voltage under this name. Elsewhere it is a setting.
+    case ${_d##*/} in *fgu*) [ -r "$_d/constant_charge_voltage" ] && VBUS=$_d/constant_charge_voltage ;; esac
+    [ -z "$ICHG" ] && [ -r "$_d/constant_charge_current" ] && ICHG=$_d/constant_charge_current
     for _n in charge_counter charge_now; do
       [ -z "$CHG" ] && rd "$_d/$_n" && isnum "$_V" && [ "$_V" -gt 10000 ] && CHG=$_d/$_n
     done
@@ -121,7 +124,8 @@ capacity() { PCT=0; for _d in "$R"/sys/class/power_supply/*; do
 # ---- the charger ------------------------------------------------------------
 # Nothing in the Rotate measures the current coming in: its charging chip (AW32257) has no meter. So input
 # power is worked out from what goes into the battery, plus what the Rotate used before it was plugged in,
-# plus what the charging chip loses as heat. The voltage coming in is measured, by the battery gauge.
+# plus what the charging chip loses as heat. The chip holds battery and Rotate together to the current it is
+# set to, so that caps the sum: what the Rotate used earlier may be more than it uses now. The voltage coming in is measured, by the battery gauge.
 reset_input() { IN_MW=0; IN_MV=0; IN_OVER=0; IN_HIGH=; IN_PEAK=0; }
 
 milli() { # node -> MILLI; the kernel reports millionths, some vendor nodes thousandths
@@ -132,12 +136,14 @@ milli() { # node -> MILLI; the kernel reports millionths, some vendor nodes thou
 
 read_input() { # sets IN_MW and IN_MV; only makes sense while plugged in
   IN_MW=0; IN_MV=0
-  [ -n "$BATT" ] || return 1
-  milli "$BATT/constant_charge_voltage" && IN_MV=$MILLI   # this gauge reports the charger's voltage here
+  [ -n "$VBUS" ] && milli "$VBUS" && IN_MV=$MILLI
+  _cap=0; [ -n "$ICHG" ] && milli "$ICHG" && _cap=$MILLI
   draw_ma && milli "$BATT/voltage_now" || return 1
   rd "$BATT/current_now"; _s=+; case $_V in -*) _s=- ;; esac
   [ "$_s" = "$DRAIN" ] && MA=$((-MA))                     # the battery is still being used up
-  _ma=$((MA + LOAD)); [ "$_ma" -gt 0 ] && [ "$_ma" -lt 20000 ] && [ "$MILLI" -lt 6000 ] || return 1
+  _ma=$((MA + LOAD))
+  if [ "$_cap" -gt 0 ] && [ "$_ma" -gt "$_cap" ]; then _ma=$_cap; [ "$MA" -gt "$_cap" ] && _ma=$MA; fi   # measured beats set
+  [ "$_ma" -gt 0 ] && [ "$_ma" -lt 20000 ] && [ "$MILLI" -lt 6000 ] || return 1
   IN_MW=$((_ma * MILLI / 900))                            # about 90% of what comes in gets through
 }
 

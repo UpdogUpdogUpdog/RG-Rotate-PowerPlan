@@ -35,7 +35,7 @@ object Demo {
     const val STRONG_CHARGER = "input_mw=10600\ninput_mv=5080\ninput_high=power\ninput_peak=11240"
 
     /** Figures measured on a real RG Rotate on 26 and 27 December 2026. */
-    const val SAMPLE = """version=1.0.2
+    const val SAMPLE = """version=1.0.3
 running=1
 mode=auto
 active=ui pkg:com.artifact.powerplan
