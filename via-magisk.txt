@@ -1,0 +1,3 @@
+12-28 17:21:27 start 1.0.3 gpu= ram= gauge=battery home=com.google.android.apps.nexuslauncher
+12-28 17:21:32 pkg:com.artifact.powerplan -> ui (A55 1820, A75 1228, GPU 614 MHz)
+12-28 17:21:36 settings changed

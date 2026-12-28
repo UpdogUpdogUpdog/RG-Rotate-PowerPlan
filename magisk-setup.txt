@@ -1,0 +1,21 @@
+Success
+Archive:  magisk.apk
+  inflating: stub.apk
+  inflating: util_functions.sh
+Archive:  magisk.apk
+  inflating: libinit-ld.so
+  inflating: libmagisk.so
+  inflating: libmagiskboot.so
+  inflating: libmagiskinit.so
+  inflating: libmagiskpolicy.so
+Archive:  magisk.apk
+  inflating: addon.d.sh
+  inflating: app_functions.sh
+  inflating: boot_patch.sh
+  inflating: module_installer.sh
+  inflating: uninstaller.sh
+  inflating: util_functions.sh
+chmod: ./magisk32: No such file or directory
+cp: can't stat './magisk32': No such file or directory
+cp: can't stat './magisk32': No such file or directory
+metadata

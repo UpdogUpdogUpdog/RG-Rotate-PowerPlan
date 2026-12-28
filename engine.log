@@ -1,0 +1,25 @@
+12-28 17:13:38 removed the Rotate Battery module
+12-28 17:13:39 start 1.0.3 gpu= ram= gauge=battery home=com.google.android.apps.nexuslauncher
+12-28 17:13:44 pkg:com.artifact.powerplan -> ui (A55 1820, A75 1228, GPU 614 MHz)
+12-28 17:13:56 pkg:com.artifact.powerplan -> off (A55 2002, A75 2002, GPU 850 MHz)
+12-28 17:13:59 off: clocks handed back
+12-28 17:14:08 on: setting clocks again
+12-28 17:14:08 pkg:com.artifact.powerplan -> ui (A55 1820, A75 1228, GPU 614 MHz)
+12-28 17:14:18 pkg:com.artifact.powerplan -> ui (A55 1820, A75 1228, GPU 614 MHz)
+12-28 17:14:27 updating the engine
+12-28 17:14:27 start 1.0.3 gpu= ram= gauge=battery home=com.google.android.apps.nexuslauncher
+12-28 17:14:32 pkg:com.google.android.apps.nexuslauncher -> ui (A55 1820, A75 1228, GPU 614 MHz)
+12-28 17:15:03 pkg:com.google.android.apps.nexuslauncher -> off (A55 2002, A75 2002, GPU 850 MHz)
+12-28 17:15:06 off: clocks handed back
+12-28 17:15:12 on: setting clocks again
+12-28 17:15:12 pkg:com.google.android.apps.nexuslauncher -> ui (A55 1820, A75 1228, GPU 614 MHz)
+12-28 17:15:18 pkg:com.artifact.powerplan -> ui (A55 1820, A75 1228, GPU 614 MHz)
+12-28 17:15:37 pkg:com.google.android.apps.nexuslauncher -> ui (A55 1820, A75 1228, GPU 614 MHz)
+12-28 17:15:58 stopped
+12-28 17:16:04 start 0.0.1 gpu= ram= gauge=battery home=com.google.android.apps.nexuslauncher
+12-28 17:16:09 pkg:com.artifact.powerplan -> ui (A55 1820, A75 1228, GPU 614 MHz)
+12-28 17:16:12 updating the engine
+12-28 17:16:12 start 1.0.3 gpu= ram= gauge=battery home=com.google.android.apps.nexuslauncher
+12-28 17:16:17 pkg:com.artifact.powerplan -> ui (A55 1820, A75 1228, GPU 614 MHz)
+12-28 17:16:33 pkg:com.google.android.apps.nexuslauncher -> ui (A55 1820, A75 1228, GPU 614 MHz)
+12-28 17:17:00 pkg:com.artifact.powerplan -> ui (A55 1820, A75 1228, GPU 614 MHz)

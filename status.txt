@@ -1,0 +1,33 @@
+version=1.0.3
+running=1
+mode=auto
+active=ui pkg:com.artifact.powerplan
+pct=100
+charging=1
+ma=900
+input_mw=5000
+input_mv=0
+input_high=
+input_peak=0
+test=
+strikes=1
+module=none
+boot=none
+uptime=267
+BIG_CORES_OFF=1
+AUTO_BUMP=1
+WIFI_OFF_IN_GAMES=0
+WIFI_OFF_IN_SLEEP=1
+BT_OFF_IN_SLEEP=1
+SCAN_OFF_IN_SLEEP=1
+LOW_CLOCKS_IN_SLEEP=1
+FORCE_DOZE=1
+BATTERY_MAH=1900
+[sleep]
+[test]
+[rules]
+learned core:mgba light
+[seen]
+[events]
+12-28 17:13:39 start 1.0.3 gpu= ram= gauge=battery home=com.google.android.apps.nexuslauncher
+[end]

@@ -1,0 +1,4 @@
+12-28 17:12:52 start 1.0.3 gpu= ram= gauge=battery home=com.google.android.apps.nexuslauncher
+12-28 17:12:58 pkg:com.artifact.powerplan -> ui (A55 1820, A75 1228, GPU 614 MHz)
+12-28 17:13:01 settings changed
+WIFI_OFF_IN_GAMES=1

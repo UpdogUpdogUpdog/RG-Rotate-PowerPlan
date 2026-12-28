@@ -1,0 +1,7 @@
+total 48
+drwxrwx--x 3 u0_a192 u0_a192 u:object_r:app_data_file:s0:c192,c256,c512,c768  4096 2026-12-28 17:14 .
+drwx------ 5 u0_a192 u0_a192 u:object_r:app_data_file:s0:c192,c256,c512,c768  4096 2026-12-28 17:13 ..
+drwx------ 2 u0_a192 u0_a192 u:object_r:app_data_file:s0:c192,c256,c512,c768  4096 2026-12-28 17:14 inbox
+-rw-r--r-- 1 root    root    u:object_r:app_data_file:s0                      1325 2026-12-28 17:14 report
+-rw-r--r-- 1 root    root    u:object_r:app_data_file:s0                       104 2026-12-28 17:14 selftest
+-rw-r--r-- 1 root    root    u:object_r:app_data_file:s0                       596 2026-12-28 17:14 status

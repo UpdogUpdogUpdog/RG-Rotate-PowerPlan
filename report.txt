@@ -1,0 +1,39 @@
+PowerPlan engine 1.0.3
+build: sdk_gphone64_x86_64-userdebug 14 UE1A.230829.050 12077443 dev-keys
+
+CLOCKS
+  A55: schedutil, 0 to 0 MHz, now 0
+  !! A75 has no clock control. On early GammaOS builds this means a faulty bootloader (SPL).
+
+HEAT
+  chip ? C, board ? C
+
+BATTERY
+  100%, charging
+  ac: type=Mains online=1
+  battery: type=Battery status=Charging voltage_now=5000000 current_now=900000
+  charger supplies about 5000 mW (worked out, not measured)
+
+SLEEP
+  Android's Doze is available
+  nothing recorded yet (needs 10+ minutes asleep, unplugged)
+  suspends since boot: 0 ok, 0 failed
+  longest-held wake sources: emulator_wake_lock 259s
+
+WHAT GAMMAOS HAD SET AT BOOT
+  policy0/scaling_governor = schedutil
+  policy0/scaling_min_freq = 1
+  policy0/scaling_max_freq = 2
+
+GAMMAOS SETTINGS
+
+RECENT ACTIVITY
+  12-28 17:13:38 removed the Rotate Battery module
+  12-28 17:13:39 start 1.0.3 gpu= ram= gauge=battery home=com.google.android.apps.nexuslauncher
+  12-28 17:13:44 pkg:com.artifact.powerplan -> ui (A55 1820, A75 1228, GPU 614 MHz)
+  12-28 17:13:56 pkg:com.artifact.powerplan -> off (A55 2002, A75 2002, GPU 850 MHz)
+  12-28 17:13:59 off: clocks handed back
+  12-28 17:14:08 on: setting clocks again
+  12-28 17:14:08 pkg:com.artifact.powerplan -> ui (A55 1820, A75 1228, GPU 614 MHz)
+
+1 thing(s) to look at, marked !!

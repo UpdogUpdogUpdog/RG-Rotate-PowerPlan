@@ -1,0 +1,13 @@
+old=removed
+boot=none
+uid=0
+chip=other
+cpu=denied
+gpu=missing
+cores=missing
+ram=missing
+gauge=ok
+doze=ok
+radio=ok
+module=none
+engine=ok

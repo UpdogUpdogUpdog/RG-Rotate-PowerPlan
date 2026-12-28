@@ -1,0 +1,1 @@
+ls: /data/adb/powerplan: No such file or directory

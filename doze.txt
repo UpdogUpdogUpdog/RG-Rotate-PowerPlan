@@ -1,0 +1,2 @@
+  mForceIdle=false
+  mState=ACTIVE mLightState=ACTIVE
