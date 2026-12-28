@@ -10,6 +10,7 @@ object Demo {
         when {
             tab >= 0 -> app.openTab(tab)
             name == "empty" -> app.openTab(1)
+            name == "charger" -> app.openTab(0)
             name == "choose" -> app.openOverlay(ChooseProfile(app, "core:mgba", null))
             name == "activity" -> app.openOverlay(ActivityPage(app))
             name == "detail" -> app.openOverlay(SleepDetail(app, Status.parse(SAMPLE).sleeps[0]))
@@ -19,14 +20,22 @@ object Demo {
             }
             else -> app.openOverlay(SetupPage(app, SetupPage.Stage.valueOf(name.uppercase())))
         }
-        app.useDemo(if (name == "empty") SAMPLE.substringBefore("[test]") else SAMPLE)
+        app.useDemo(
+            when (name) {
+                "empty" -> SAMPLE.substringBefore("[test]")
+                "charger" -> SAMPLE.replace("charging=0", "charging=1\n$STRONG_CHARGER")
+                else -> SAMPLE
+            }
+        )
     }
 
     private val CHECKS = listOf("chip", "cpu", "gpu", "cores", "ram", "gauge", "doze", "radio", "engine", "boot")
         .associateWith { "ok" }
 
+    const val STRONG_CHARGER = "input_mw=10600\ninput_mv=5080\ninput_high=power\ninput_peak=11240"
+
     /** Figures measured on a real RG Rotate on 26 and 27 December 2026. */
-    const val SAMPLE = """version=1.0.1
+    const val SAMPLE = """version=1.0.2
 running=1
 mode=auto
 active=ui pkg:com.artifact.powerplan

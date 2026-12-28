@@ -19,6 +19,7 @@ page() { adb shell am start -W -S -n $PKG/.MainActivity --es demo "$1" >/dev/nul
 
 page now 01-now; page test 02-test; page sleep 03-sleep; page games 04-games; page settings 05-settings
 page empty 06-test-empty; page choose 07-choose; page detail 08-sleep-detail; page activity 09-activity
+page charger 09b-charger
 n=10
 for s in welcome looking magisk no_root install wifi developer wireless start allow connecting not_enough question working; do
   page $s "$n-setup-$s"; n=$((n + 1))
@@ -133,6 +134,8 @@ adb shell am force-stop $PKG; adb shell am start -W -n $PKG/.MainActivity >/dev/
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
 adb shell am force-stop $PKG; sleep 1; adb shell "sh $E/bin/powerplan.sh notify"; sleep 9
 adb shell dumpsys notification --noredact | grep -A30 "pkg=$PKG" | grep -q "Battery test finished" && ok "a closed app still announces a finished test" || bad "no notification from a closed app"
+adb shell am force-stop $PKG; adb shell "sh $E/bin/powerplan.sh notify CHARGER_HIGH --es kind power --ei peak 11240"; sleep 4
+adb shell dumpsys notification --noredact | grep -A30 "pkg=$PKG" | grep -q "Charger is over 10 W" && ok "and warns about a strong charger" || bad "no charger warning from a closed app"
 adb shell cmd statusbar expand-notifications; sleep 2; shot 52-notification; adb shell cmd statusbar collapse
 adb shell "sed -i 's/^VERSION=.*/VERSION=0.0.1/' $E/bin/powerplan.sh; sh $E/bin/powerplan.sh stop; sleep 8; sh $E/bin/powerplan.sh start"; adb shell am force-stop $PKG; sleep 3
 adb shell am start -W -n $PKG/.MainActivity >/dev/null; sleep 25

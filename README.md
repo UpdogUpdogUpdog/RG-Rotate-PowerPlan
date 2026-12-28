@@ -52,6 +52,7 @@ Every release is signed with the same key. Its certificate's SHA-256 is:
 There's nothing you have to do. PowerPlan picks a setting whenever you open a game.
 
 - **Now** shows whether it's saving, and lists what it did and when: settings per game, Wi-Fi off and back on, and so on.
+- **Plugged in**, Now shows roughly how many watts the charger supplies. Above 10 W, or above 5 V, you get a warning, because the Rotate is rated for a 5 V, 2 A charger. The Rotate can't measure its input current, so the watts are an estimate worked out from the battery.
 - **The Quick Settings tile** shows the same from inside a game. Tap it to turn saving on or off.
 - **Test** compares four settings while you play for 5 minutes, then keeps the longest-lasting one that stays smooth.
 - **Sleep** shows what each sleep used.
@@ -76,7 +77,7 @@ Uninstall the app. The part that runs in the background notices within a minute 
 Not if your GammaOS includes Magisk's boot support, whether or not the Magisk app is set up. PowerPlan checks this at the end of setup and tells you. Shizuku can't restart itself reliably here: when it was started with root, it expects to find a root manager at boot.
 
 **What does it change?**
-The highest speed the processor, graphics and memory may reach, whether the two big cores are on, and, in sleep or during games, Wi-Fi, Bluetooth, background scanning and Android's Doze. It writes no firmware. If it fails to stay running for two minutes on three starts in a row, it stays off until you run setup again.
+The highest speed the processor, graphics and memory may reach, whether the two big cores are on, and, in sleep or during games, Wi-Fi, Bluetooth, background scanning and Android's Doze. Android's background Wi-Fi scanning, which otherwise carries on with Wi-Fi off, is stopped in every game. It writes no firmware. If it fails to stay running for two minutes on three starts in a row, it stays off until you run setup again.
 
 **Does it collect anything?**
 No. It uses the internet once, in setup, to download Shizuku. A report leaves your Rotate only when you share it.

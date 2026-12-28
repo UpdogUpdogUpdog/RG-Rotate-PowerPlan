@@ -58,6 +58,7 @@ class SaverTile : TileService() {
         val saving = wanted ?: status?.saving ?: false
         when {
             alive && !saving -> paint(false, "Saving is off")
+            alive && status?.measuring == true -> paint(true, "Battery test running")
             alive -> paint(true, status?.playing?.let { (key, profile) -> "${Names.game(key)}: ${Names.profile(profile)}" } ?: "Saving power")
             SystemClock.elapsedRealtime() < patience -> paint(saving, "Checking…")
             else -> paint(false, "Not running")

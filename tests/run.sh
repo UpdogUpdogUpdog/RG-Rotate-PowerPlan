@@ -20,6 +20,7 @@ f $D/sprd-governor/ddrinfo_freq_table "256 384 512 768 1024 1333 1536 1866 "; f 
 f /sys/class/backlight/sprd_backlight/brightness 100; f /sys/class/backlight/sprd_backlight/max_brightness 255
 W=/sys/class/power_supply; f $W/sc27xx-fgu/type Battery; f $W/sc27xx-fgu/online 1; f $W/sc27xx-fgu/current_now -480000
 f $W/sc27xx-fgu/capacity 80; f $W/sc27xx-fgu/charge_now 1500000; f $W/usb/type USB; f $W/usb/online 0
+f $W/sc27xx-fgu/voltage_now 4000000; f $W/sc27xx-fgu/constant_charge_voltage 0
 f /sys/class/wakeup/w0/name wlan; f /sys/class/wakeup/w0/total_time_ms 1000; f /sys/class/wakeup/w1/name alarmtimer; f /sys/class/wakeup/w1/total_time_ms 500
 f /sys/class/net/wlan0/statistics/rx_packets 1000; f /proc/asound/card0/pcm0p/sub0/status closed
 f /sys/class/thermal/thermal_zone0/type soc-thmzone; f /sys/class/thermal/thermal_zone0/temp 90300
@@ -57,7 +58,7 @@ hasnt() { if grep -q -- "$2" "$1" 2>/dev/null; then fail=$((fail+1)); echo "FAIL
 
 $SH $S doctor > $T/doc
 has $T/doc "A55 is pinned" doctor; has $T/doc "GPU is pinned" doctor; has $T/doc "RAM clock is locked at 1866" doctor
-has $T/doc "Chip reads far hotter" doctor; has $T/doc "Run-Ahead" doctor; has $T/doc "performance_mode" doctor; has $T/doc "drawing 480 mA" doctor
+has $T/doc "Chip reads far hotter" doctor; has $T/doc "Run-Ahead" doctor; has $T/doc "performance_mode" doctor; has $T/doc "drawing 480 mA" doctor; has $T/doc "sc27xx-fgu: type=Battery online=1 voltage_now=4000000 current_now=-480000" doctor
 
 # booted with the screen off, when GammaOS holds everything low
 app com.cocoon.fe; f $Q/policy0/scaling_governor powersave; f $D/userspace/set_freq 512; f /sys/class/backlight/sprd_backlight/brightness 0
@@ -112,6 +113,7 @@ f /proc/asound/card0/pcm0p/sub0/status closed; sleep 5; has $T/calls "svc wifi d
 f /proc/uptime "59000.00 1.0"; f $W/sc27xx-fgu/charge_now 1183200; f /sys/class/backlight/sprd_backlight/brightness 100; sleep 3
 has $PP_HOME/sleep.log "NOT reaching deep sleep" sleeplog2; has $PP_HOME/sleep.log "37.0 mA" sleeplog2
 
+mail() { echo "$*" > $PP_DATA/files/inbox/t; mv $PP_DATA/files/inbox/t $PP_DATA/files/inbox/$(date +%s%N).req; }
 # compare, while the daemon runs
 ( while [ ! -e $T/stop ]; do g=$(cat $R$Q/policy0/scaling_governor); o=$(cat $R$C/cpu6/online)
   x=$(cat $R$Q/policy0/scaling_max_freq); y=$(cat $R$Q/policy6/scaling_max_freq)
@@ -119,7 +121,11 @@ has $PP_HOME/sleep.log "NOT reaching deep sleep" sleeplog2; has $PP_HOME/sleep.l
   U=$((${U:-3000000}+20)); K=$((${K:-1000}+k)); echo "$((U/100)).$(printf %02d $((U%100))) 1.0" > $T/u2; mv $T/u2 $R/proc/uptime; th $K 200; FR=$((${FR:-0}+12-(k==20)*3)); echo $FR > $T/fr1; mv $T/fr1 $T/fr; echo -$c > $T/cn; mv $T/cn $R$W/sc27xx-fgu/current_now; sleep 0.2; done ) & SP=$!
 rm $R/proc/4242/maps; echo com.cocoon.fe > $T/fg; $SH $T/powerplan.sh compare; sleep 3; has $PP_HOME/powerplan.log "waiting for a game (on screen: pkg:com.cocoon.fe)" arm
 $SH $T/powerplan.sh compare | grep -q "Battery test: waiting" && pass=$((pass+1)) || { fail=$((fail+1)); echo "FAIL second press"; }
-core gambatte; app com.retroarch.aarch64; for i in $(seq 60); do [ -s $PP_HOME/compare.txt ] && break; sleep 1; done
+core gambatte; app com.retroarch.aarch64
+# the tile asks during the measurement: silence would make it say "Not running"
+for i in $(seq 80); do grep -q "^measuring" $PP_HOME/run/compare 2>/dev/null && break; sleep 0.5; done; rm -f $PP_DATA/files/status; mail dump; sleep 3
+has $PP_DATA/files/status "^running=1" "asked during a test"; has $PP_DATA/files/status "^test=measuring core:gambatte" "asked during a test"; [ -e $PP_HOME/run/paused ] && pass=$((pass+1)) || { fail=$((fail+1)); echo "FAIL asked too late, the test was over"; }
+for i in $(seq 60); do [ -s $PP_HOME/compare.txt ] && break; sleep 1; done
 has $PP_HOME/compare.txt "light    260 mA   7.3 h" own-copy; has $PP_HOME/compare.txt "Best for this game: light2" best; has $PP_HOME/learned "core:gambatte light2" learned; has $PP_HOME/powerplan.log "test: finished" stage; has $T/calls "am broadcast --include-stopped-packages -n com.artifact.powerplan/.EngineReceiver" "app told"
 has $PP_OUT/compare.txt "mid " compare; hasnt $PP_OUT/compare.txt WARNING compare
 sleep 3; is $Q/policy0/scaling_governor schedutil after-compare; is $C/cpu6/online 0 after-compare; is $Q/policy0/scaling_max_freq 2002000 learned-applied
@@ -131,7 +137,6 @@ has $PP_HOME/powerplan.log "test: stopped, the screen went off" abort; hasnt $PP
 core gambatte; app com.retroarch.aarch64; sleep 3; is $C/cpu6/online 0 after-abort
 touch $T/stop; wait $SP
 
-mail() { echo "$*" > $PP_DATA/files/inbox/t; mv $PP_DATA/files/inbox/t $PP_DATA/files/inbox/$(date +%s%N).req; }
 bad() { fail=$((fail+1)); echo "FAIL $*"; }
 # --- the app's mailbox, including requests that must be ignored
 app com.artifact.powerplan; sleep 3; has $PP_DATA/files/status "^running=1" status; has $PP_DATA/files/status "^mode=auto" status; has $PP_DATA/files/status "^\[test\]" status; has $PP_DATA/files/status "learned core:gambatte light2" status
@@ -142,8 +147,15 @@ has $PP_DATA/files/status "^WIFI_OFF_IN_GAMES=1" mail
 # --- Wi-Fi off in a known game, back on in the launcher, never for unknown apps
 : > $T/calls; core gambatte; app com.retroarch.aarch64; sleep 3; hasnt $T/calls "svc wifi disable" wifi-too-soon; is $Q/policy0/scaling_max_freq 1536000 mail-rule
 sleep 7; has $T/calls "svc wifi disable" wifi-game; [ -e $PP_HOME/wifi_game ] || bad "no wifi marker"
+has $T/calls "put global wifi_scan_always_enabled 0" scan-game; hasnt $T/calls "put global ble_scan_always_enabled" scan-game; has $PP_HOME/powerplan.log "core:gambatte: Wi-Fi and scanning off while playing" scan-game
+[ "$(grep -nm1 'wifi_scan_always_enabled 0' $T/calls | cut -d: -f1)" -lt "$(grep -nm1 'svc wifi disable' $T/calls | cut -d: -f1)" ] && pass=$((pass+1)) || bad "Wi-Fi off before scanning"
 app com.cocoon.fe; sleep 7; has $T/calls "svc wifi enable" wifi-back; [ -e $PP_HOME/wifi_game ] && bad "wifi marker left"
-: > $T/calls; app com.unknown.browser; sleep 10; hasnt $T/calls "svc wifi disable" wifi-browser
+has $T/calls "put global wifi_scan_always_enabled 1" scan-back; [ -e $PP_HOME/scan_game ] && bad "scan marker left"
+$SH $S dump | sed -n '/^.events/,$p' > $T/ev0; has $T/ev0 "Wi-Fi and scanning off while playing" scan-diary; has $T/ev0 "Wi-Fi and scanning back on" scan-diary
+: > $T/calls; app com.unknown.browser; sleep 10; hasnt $T/calls "svc wifi disable" wifi-browser; hasnt $T/calls "wifi_scan_always_enabled 0" scan-browser
+# on the charger Wi-Fi itself is left alone, but scanning still stops
+f $W/usb/online 1; : > $T/calls; app com.retroarch.aarch64; sleep 10; hasnt $T/calls "svc wifi disable" scan-charging; has $T/calls "put global wifi_scan_always_enabled 0" scan-charging
+f $W/usb/online 0; app com.cocoon.fe; sleep 7; has $T/calls "put global wifi_scan_always_enabled 1" scan-charging; hasnt $T/calls "svc wifi enable" scan-charging
 # --- report, self test, engine update through the mailbox
 mail report; mail selftest; sleep 4; has $PP_DATA/files/report "PowerPlan engine" report; has $PP_DATA/files/selftest "^cpu=ok" selftest; has $PP_DATA/files/selftest "^gpu=ok" selftest; has $PP_DATA/files/selftest "^chip=ok" selftest; has $PP_DATA/files/selftest "^gauge=ok" selftest
 mkdir -p $PP_DATA/files/engine $PP_HOME/bin; sed 's/^VERSION=.*/VERSION=9.9.9/' $S > $PP_DATA/files/engine/powerplan.sh; cp $S0/profiles.default $PP_DATA/files/engine/
@@ -155,6 +167,17 @@ $SH $S set heavy; sleep 2.5; is $Q/policy0/scaling_governor schedutil heavy; is 
 $SH $S set off; sleep 2.5; : > $T/calls; f /sys/class/backlight/sprd_backlight/brightness 0; sleep 8; hasnt $T/calls "disable" "sleep while off"; f /sys/class/backlight/sprd_backlight/brightness 100; sleep 3
 $SH $S set auto; sleep 2.5; is $C/cpu6/online 0 auto; $SH $S status
 $SH $S dump | sed -n '/^.events/,$p' > $T/ev; has $T/ev "off: clocks handed back" diary; has $T/ev "on: setting clocks again" diary
+# --- a charger above 10 W: worked out from the battery, warned about once, also with saving off or the screen off
+app com.artifact.powerplan; f $W/sc27xx-fgu/current_now -200000; sleep 12; hasnt $T/calls "CHARGER_HIGH" "unplugged"
+f $W/usb/online 1; f $W/sc27xx-fgu/constant_charge_voltage 5050000; f $W/sc27xx-fgu/current_now 1500000; sleep 9
+has $PP_DATA/files/status "^input_mw=[67][0-9][0-9][0-9]$" "normal charger"; has $PP_DATA/files/status "^input_mv=5050$" "normal charger"; has $PP_DATA/files/status "^input_high=$" "normal charger"; hasnt $T/calls "CHARGER_HIGH" "normal charger"
+f $W/sc27xx-fgu/current_now 2400000; sleep 9
+has $PP_DATA/files/status "^input_high=power$" "strong charger"; has $T/calls "am broadcast .*CHARGER_HIGH --es kind power --ei peak 1[01][0-9][0-9][0-9]$" "strong charger"
+f $W/sc27xx-fgu/current_now 500000; sleep 5; f $W/sc27xx-fgu/current_now 2400000; sleep 7; [ "$(grep -c CHARGER_HIGH $T/calls)" = 1 ] && pass=$((pass+1)) || bad "warned $(grep -c CHARGER_HIGH $T/calls) times in one go"
+f $W/usb/online 0; f $W/sc27xx-fgu/current_now -200000; sleep 6; has $PP_DATA/files/status "^input_high=$" "unplugged again"
+: > $T/calls; $SH $S set off; f /sys/class/backlight/sprd_backlight/brightness 0; f $W/usb/online 1; f $W/sc27xx-fgu/current_now 300000; f $W/sc27xx-fgu/constant_charge_voltage 9000000; sleep 11
+has $T/calls "CHARGER_HIGH --es kind voltage --ei peak 9000$" "9 V, screen off, saving off"; $SH $S dump | grep -q " charger: 9000 mV" && pass=$((pass+1)) || bad "charger not in the activity list"
+f $W/usb/online 0; f $W/sc27xx-fgu/current_now -200000; f /sys/class/backlight/sprd_backlight/brightness 100; $SH $S set auto; sleep 7
 $SH $S stop; wait $DP 2>/dev/null; sleep 4; is $Q/policy0/scaling_governor userspace stop; is $C/cpu6/online 1 stop; is $G/max_freq 850000000 stop; is $G/min_freq 850000000 stop
 # --- install: refuses another chip and leaves nothing behind
 echo 1800000 > $R$Q/policy0/cpuinfo_max_freq; PP_HOME=$T/other $SH $S install > $T/inst0; has $T/inst0 "^chip=other" other-chip; hasnt $T/inst0 "^engine=ok" other-chip; [ -e $T/other ] && bad "other chip: files left"; echo 2002000 > $R$Q/policy0/cpuinfo_max_freq

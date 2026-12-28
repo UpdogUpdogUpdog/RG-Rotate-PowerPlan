@@ -87,8 +87,34 @@ class StatusTest {
             ), status.events.map { it.text }
         )
         assertEquals(Event("12-27", "10:07", "Wi-Fi back on"), status.events.first())
+        val scans = "[events]\n12-27 10:02:36 core:mgba: Wi-Fi and scanning off while playing\n" +
+            "12-27 10:07:20 Wi-Fi and scanning back on\n12-27 10:09:00 core:mgba: Wi-Fi scanning off while playing\n[end]"
+        assertEquals(
+            listOf("Wi-Fi scanning off while playing", "Wi-Fi and scanning back on", "Wi-Fi and scanning off while playing"),
+            Status.parse(scans).events.map { it.text }
+        )
         val box = "[events]\n12-27 13:40:00 pkg:com.android.permissioncontroller -> heavy (A55 2002, A75 2002, GPU 850 MHz)\n[end]"
         assertTrue(Status.parse(box).events.isEmpty())
+    }
+
+    @Check fun knowsWhenATestIsMeasuring() {
+        assertTrue(Status.parse("test=measuring core:mgba\n").measuring)
+        assertFalse(Status.parse("test=waiting for a game (on screen: pkg:com.cocoon.fe)\n").measuring)
+        assertFalse(Status.parse("test=\n").measuring)
+    }
+
+    @Check fun warnsAboutAStrongCharger() {
+        assertNull(status.chargerWarning)
+        val plugged = Demo.SAMPLE.replace("charging=0", "charging=1\n" + Demo.STRONG_CHARGER)
+        val strong = Status.parse(plugged)
+        assertEquals(10.6f, strong.inputWatts, 0.001f)
+        assertEquals("Charger is over 10 W", strong.chargerWarning!!.first)
+        assertTrue(strong.chargerWarning!!.second.startsWith("Reached about 11.2 W"))
+        assertTrue(Charger.warning("voltage", 9000)!!.second.startsWith("It supplies 9.0 V"))
+        // Unplugged again, or an engine from before this existed
+        assertNull(Status.parse(plugged.replace("charging=1", "charging=0")).chargerWarning)
+        val events = Status.parse("[events]\n12-27 13:40:00 charger: about 10600 mW, above 10000\n12-27 13:41:00 charger: 9000 mV, above 5500\n").events
+        assertEquals(listOf("Charger voltage was too high", "Charger went over 10 W"), events.map { it.text })
     }
 
     @Check fun knowsWhatIsPlaying() {
