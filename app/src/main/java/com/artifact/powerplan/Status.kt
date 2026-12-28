@@ -124,8 +124,8 @@ class Status(
             val text = when {
                 " -> " in what && key !in games -> return null // a permission box or a menu
                 " -> " in what -> "${Names.game(key)}: ${Names.profile(what.substringAfter(" -> ").substringBefore(' '))} setting"
-                what.endsWith("Wi-Fi off while playing") -> "Wi-Fi off while playing"
-                what == "Wi-Fi back on" -> what
+                what.endsWith(" off while playing") -> what.substringAfterLast(": ")
+                what.startsWith("Wi-Fi") && what.endsWith(" back on") -> what
                 what.startsWith("sleep: off: ") -> "Asleep: ${what.substringAfter("off: ")} off"
                 what.startsWith("sleep: on: ") -> "Awake: ${what.substringAfter("on: ")} back on"
                 what.startsWith("start ") -> "PowerPlan started"

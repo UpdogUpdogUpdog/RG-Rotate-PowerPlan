@@ -87,6 +87,12 @@ class StatusTest {
             ), status.events.map { it.text }
         )
         assertEquals(Event("12-27", "10:07", "Wi-Fi back on"), status.events.first())
+        val scans = "[events]\n12-27 10:02:36 core:mgba: Wi-Fi and scanning off while playing\n" +
+            "12-27 10:07:20 Wi-Fi and scanning back on\n12-27 10:09:00 core:mgba: Wi-Fi scanning off while playing\n[end]"
+        assertEquals(
+            listOf("Wi-Fi scanning off while playing", "Wi-Fi and scanning back on", "Wi-Fi and scanning off while playing"),
+            Status.parse(scans).events.map { it.text }
+        )
         val box = "[events]\n12-27 13:40:00 pkg:com.android.permissioncontroller -> heavy (A55 2002, A75 2002, GPU 850 MHz)\n[end]"
         assertTrue(Status.parse(box).events.isEmpty())
     }

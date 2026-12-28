@@ -270,16 +270,31 @@ classify() { # sets KEY, PROFILE and GAME; "same" skips the app lookup and only 
   return 0
 }
 
-# Wi-Fi off while a known emulator is on screen. The marker is outside run/ because Android
-# remembers Wi-Fi off across a reboot. Turning Wi-Fi back on by hand mid-game is respected.
+# Wi-Fi off while a known emulator is on screen, and always the background scanning that Android
+# otherwise keeps up with Wi-Fi off. The markers are outside run/ because Android remembers both
+# across a reboot. Turning either back on by hand mid-game is respected.
 wifi_game_off() {
-  [ "$WIFI_OFF_IN_GAMES" = 1 ] && [ "$GAME" = 1 ] && [ ! -e "$H/wifi_game" ] || return 0
-  setting_on wifi_on && ! plugged || return 0
-  : > "$H/wifi_game"; svc wifi disable >/dev/null 2>&1; log "$KEY: Wi-Fi off while playing"
+  [ "$GAME" = 1 ] || return 0
+  _cut=
+  # Scanning first, or Android would go into its scan-only mode in between.
+  if [ ! -e "$H/scan_game" ] && setting_on wifi_scan_always_enabled; then
+    : > "$H/scan_game"; settings put global wifi_scan_always_enabled 0 >/dev/null 2>&1; _cut="Wi-Fi scanning"
+  fi
+  if [ "$WIFI_OFF_IN_GAMES" = 1 ] && [ ! -e "$H/wifi_game" ] && setting_on wifi_on && ! plugged; then
+    : > "$H/wifi_game"; svc wifi disable >/dev/null 2>&1; _cut="Wi-Fi${_cut:+ and scanning}"
+  fi
+  [ -n "$_cut" ] && log "$KEY: $_cut off while playing"
+  return 0
 }
 wifi_game_on() {
-  [ -e "$H/wifi_game" ] || return 0
-  svc wifi enable >/dev/null 2>&1; rm -f "${H:?}/wifi_game"; log "Wi-Fi back on"
+  _back=
+  [ -e "$H/wifi_game" ] && { svc wifi enable >/dev/null 2>&1; rm -f "${H:?}/wifi_game"; _back=Wi-Fi; }
+  if [ -e "$H/scan_game" ]; then
+    settings put global wifi_scan_always_enabled 1 >/dev/null 2>&1; rm -f "${H:?}/scan_game"
+    _back="Wi-Fi${_back:+ and} scanning"
+  fi
+  [ -n "$_back" ] && log "$_back back on"
+  return 0
 }
 
 home_app() {
@@ -838,7 +853,7 @@ dump() {
       case $_k in pkg:*) lookup "$_k" && [ "$PROFILE" = ui ] && continue ;; esac   # menus are not games
       echo "$_k $_r"
     done | head -n 40
-  echo "[events]"; grep -hE ' (start [0-9]|off: clocks|on: setting|sleep: (off|on): |test: finished$|Wi-Fi back on$)| -> (light2|light|mid|heavy) |: Wi-Fi off while playing$|, stepping up$' "$H/powerplan.log" 2>/dev/null | tail -n 40
+  echo "[events]"; grep -hE ' (start [0-9]|off: clocks|on: setting|sleep: (off|on): |test: finished$|Wi-Fi( scanning| and scanning)? back on$)| -> (light2|light|mid|heavy) |: Wi-Fi( scanning| and scanning)? off while playing$|, stepping up$' "$H/powerplan.log" 2>/dev/null | tail -n 40
   echo "[end]"
 }
 
@@ -913,7 +928,7 @@ X
 remove_files() {
   rm -f "${BOOTD:?}/powerplan.sh"; forget_session
   for _f in powerplan.sh profiles.default; do rm -f "${H:?}/bin/${_f:?}"; done
-  for _f in config mode strikes profiles learned compare.txt sleep.log powerplan.log wifi_off wifi_game bt_off \
+  for _f in config mode strikes profiles learned compare.txt sleep.log powerplan.log wifi_off wifi_game scan_game bt_off \
             wifi_scan_always_enabled ble_scan_always_enabled; do rm -f "${H:?}/${_f:?}"; done
   rmdir "${H:?}/run" "${H:?}/bin" "${H:?}" 2>/dev/null
   return 0

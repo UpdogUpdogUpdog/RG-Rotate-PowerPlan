@@ -142,8 +142,15 @@ has $PP_DATA/files/status "^WIFI_OFF_IN_GAMES=1" mail
 # --- Wi-Fi off in a known game, back on in the launcher, never for unknown apps
 : > $T/calls; core gambatte; app com.retroarch.aarch64; sleep 3; hasnt $T/calls "svc wifi disable" wifi-too-soon; is $Q/policy0/scaling_max_freq 1536000 mail-rule
 sleep 7; has $T/calls "svc wifi disable" wifi-game; [ -e $PP_HOME/wifi_game ] || bad "no wifi marker"
+has $T/calls "put global wifi_scan_always_enabled 0" scan-game; hasnt $T/calls "put global ble_scan_always_enabled" scan-game; has $PP_HOME/powerplan.log "core:gambatte: Wi-Fi and scanning off while playing" scan-game
+[ "$(grep -nm1 'wifi_scan_always_enabled 0' $T/calls | cut -d: -f1)" -lt "$(grep -nm1 'svc wifi disable' $T/calls | cut -d: -f1)" ] && pass=$((pass+1)) || bad "Wi-Fi off before scanning"
 app com.cocoon.fe; sleep 7; has $T/calls "svc wifi enable" wifi-back; [ -e $PP_HOME/wifi_game ] && bad "wifi marker left"
-: > $T/calls; app com.unknown.browser; sleep 10; hasnt $T/calls "svc wifi disable" wifi-browser
+has $T/calls "put global wifi_scan_always_enabled 1" scan-back; [ -e $PP_HOME/scan_game ] && bad "scan marker left"
+$SH $S dump | sed -n '/^.events/,$p' > $T/ev0; has $T/ev0 "Wi-Fi and scanning off while playing" scan-diary; has $T/ev0 "Wi-Fi and scanning back on" scan-diary
+: > $T/calls; app com.unknown.browser; sleep 10; hasnt $T/calls "svc wifi disable" wifi-browser; hasnt $T/calls "wifi_scan_always_enabled 0" scan-browser
+# on the charger Wi-Fi itself is left alone, but scanning still stops
+f $W/usb/online 1; : > $T/calls; app com.retroarch.aarch64; sleep 10; hasnt $T/calls "svc wifi disable" scan-charging; has $T/calls "put global wifi_scan_always_enabled 0" scan-charging
+f $W/usb/online 0; app com.cocoon.fe; sleep 7; has $T/calls "put global wifi_scan_always_enabled 1" scan-charging; hasnt $T/calls "svc wifi enable" scan-charging
 # --- report, self test, engine update through the mailbox
 mail report; mail selftest; sleep 4; has $PP_DATA/files/report "PowerPlan engine" report; has $PP_DATA/files/selftest "^cpu=ok" selftest; has $PP_DATA/files/selftest "^gpu=ok" selftest; has $PP_DATA/files/selftest "^chip=ok" selftest; has $PP_DATA/files/selftest "^gauge=ok" selftest
 mkdir -p $PP_DATA/files/engine $PP_HOME/bin; sed 's/^VERSION=.*/VERSION=9.9.9/' $S > $PP_DATA/files/engine/powerplan.sh; cp $S0/profiles.default $PP_DATA/files/engine/

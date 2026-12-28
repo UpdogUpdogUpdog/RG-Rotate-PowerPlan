@@ -76,7 +76,7 @@ Uninstall the app. The part that runs in the background notices within a minute 
 Not if your GammaOS includes Magisk's boot support, whether or not the Magisk app is set up. PowerPlan checks this at the end of setup and tells you. Shizuku can't restart itself reliably here: when it was started with root, it expects to find a root manager at boot.
 
 **What does it change?**
-The highest speed the processor, graphics and memory may reach, whether the two big cores are on, and, in sleep or during games, Wi-Fi, Bluetooth, background scanning and Android's Doze. It writes no firmware. If it fails to stay running for two minutes on three starts in a row, it stays off until you run setup again.
+The highest speed the processor, graphics and memory may reach, whether the two big cores are on, and, in sleep or during games, Wi-Fi, Bluetooth, background scanning and Android's Doze. Android's background Wi-Fi scanning, which otherwise carries on with Wi-Fi off, is stopped in every game. It writes no firmware. If it fails to stay running for two minutes on three starts in a row, it stays off until you run setup again.
 
 **Does it collect anything?**
 No. It uses the internet once, in setup, to download Shizuku. A report leaves your Rotate only when you share it.
