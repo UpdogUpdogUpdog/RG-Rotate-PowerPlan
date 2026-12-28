@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Warns you when a charger puts in more than 10 W, or more than 5 V: the Rotate is rated for 5 V, 2 A. The Now tab shows roughly how many watts are going in
+
 ## 1.0.1
 
 - Quick Settings tile that shows whether power is being saved and with which setting, and turns it on or off

@@ -73,29 +73,37 @@ class NowPage(app: MainActivity) : Page(app) {
         } else if (left != null) {
             big.say("%.1f h".format(left.first))
             unit.say("of ${Names.game(left.second.game)} left")
-            draw.say(if (status.charging) "Plugged in" else "This screen: ${status.milliamps} mA")
+            draw.say(if (status.charging) pluggedIn(status) else "This screen: ${status.milliamps} mA")
         } else if (status?.charging == true) {
             big.say("Charging")
             unit.say("Unplug to see what it uses")
-            draw.say("Test a game to see hours")
+            draw.say(if (status.inputWatts > 0f) pluggedIn(status) else "Test a game to see hours")
         } else {
             big.say("${status?.milliamps ?: 0} mA")
             unit.say("being used right now")
             draw.say("Test a game to see hours")
         }
         val latest = status?.events?.firstOrNull()
-        val next = if (alive) "event:$latest" else "fix"
+        val warning = if (alive) status?.chargerWarning else null
+        if (warning != null) app.askToNotifyOnce() // so that the next one is not missed with the screen off
+        val next = if (!alive) "fix" else if (warning != null) "charger:$warning" else "event:$latest"
         if (next != shown) {
             shown = next
             val hadFocus = advice.hasFocus()
             advice.removeAllViews()
-            advice.addView(lastRow(alive, latest))
+            advice.addView(lastRow(alive, warning, latest))
             if (hadFocus) advice.getChildAt(0).requestFocus()
         }
     }
 
-    private fun lastRow(alive: Boolean, latest: Event?): View = when {
+    private fun pluggedIn(status: Status) =
+        if (status.inputWatts > 0f) "Plugged in, about %.1f W".format(status.inputWatts) else "Plugged in"
+
+    private fun lastRow(alive: Boolean, warning: Pair<String, String>?, latest: Event?): View = when {
         !alive -> kit.row("Start PowerPlan again", "The part that saves power has stopped") { app.openOverlay(SetupPage(app)) }
+        warning != null -> kit.row(
+            warning.first, warning.second, kit.text("!", 24, Palette.BAD, bold = true)
+        ) { app.openOverlay(ActivityPage(app)) }
         latest == null -> kit.row("What it's doing", "Play something and it shows up here") { app.openOverlay(ActivityPage(app)) }
         else -> kit.row(latest.text, "${latest.moment(app)}  ·  See everything it did") { app.openOverlay(ActivityPage(app)) }
     }

@@ -52,6 +52,7 @@ Every release is signed with the same key. Its certificate's SHA-256 is:
 There's nothing you have to do. PowerPlan picks a setting whenever you open a game.
 
 - **Now** shows whether it's saving, and lists what it did and when: settings per game, Wi-Fi off and back on, and so on.
+- **Plugged in**, Now shows roughly how many watts the charger supplies. Above 10 W, or above 5 V, you get a warning, because the Rotate is rated for a 5 V, 2 A charger. The Rotate can't measure its input current, so the watts are an estimate worked out from the battery.
 - **The Quick Settings tile** shows the same from inside a game. Tap it to turn saving on or off.
 - **Test** compares four settings while you play for 5 minutes, then keeps the longest-lasting one that stays smooth.
 - **Sleep** shows what each sleep used.

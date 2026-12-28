@@ -95,9 +95,13 @@ class CheckJob : JobService() {
     }
 }
 
-/** The engine calls this when a battery test finishes. */
+/** The engine calls this when a battery test finishes, or when a charger is too strong. */
 class EngineReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == "${context.packageName}.CHARGER_HIGH") {
+            val (title, text) = Charger.warning(intent.getStringExtra("kind"), intent.getIntExtra("peak", 0)) ?: return
+            return Notes.show(context, title, "$text.", Notes.CHARGER)
+        }
         if (intent.action != "${context.packageName}.TEST_DONE") return
         val pending = goAsync()
         Mailbox.send(context, "dump")
@@ -117,17 +121,22 @@ class EngineReceiver : BroadcastReceiver() {
 
 object Notes {
     const val CHANNEL = "powerplan"
+    private const val GENERAL = 1
+    const val CHARGER = 2 // apart from the rest, so that neither replaces the other
 
-    fun show(context: Context, title: String, text: String) {
+    fun show(context: Context, title: String, text: String, id: Int = GENERAL) {
         val open = PendingIntent.getActivity(
             context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
         )
         context.getSystemService(NotificationManager::class.java).notify(
-            1, Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_note)
+            id, Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_note)
                 .setContentTitle(title).setContentText(text).setStyle(Notification.BigTextStyle().bigText(text))
                 .setContentIntent(open).setAutoCancel(true).build()
         )
     }
 
-    fun clear(context: Context) = context.getSystemService(NotificationManager::class.java).cancel(1)
+    fun clear(context: Context) = context.getSystemService(NotificationManager::class.java).run {
+        cancel(GENERAL)
+        cancel(CHARGER)
+    }
 }
