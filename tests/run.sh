@@ -18,9 +18,12 @@ f $G/available_frequencies "384000000 512000000 614400000 768000000 850000000"
 D=/sys/class/devfreq/scene-frequency; f $D/governor userspace; f $D/userspace/set_freq 1866
 f $D/sprd-governor/ddrinfo_freq_table "256 384 512 768 1024 1333 1536 1866 "; f $D/sprd-governor/ddrinfo_cur_freq 1866
 f /sys/class/backlight/sprd_backlight/brightness 100; f /sys/class/backlight/sprd_backlight/max_brightness 255
-W=/sys/class/power_supply; f $W/sc27xx-fgu/type Battery; f $W/sc27xx-fgu/online 1; f $W/sc27xx-fgu/current_now -480000
+W=/sys/class/power_supply; f $W/sc27xx-fgu/type Unknown; f $W/sc27xx-fgu/current_now -480000
 f $W/sc27xx-fgu/capacity 80; f $W/sc27xx-fgu/charge_now 1500000; f $W/usb/type USB; f $W/usb/online 0
 f $W/sc27xx-fgu/voltage_now 4000000; f $W/sc27xx-fgu/constant_charge_voltage 0
+# laid out as on a real Rotate: "battery" repeats the gauge, but only the gauge has the charger's voltage
+f $W/battery/type Battery; f $W/battery/online 1; for x in current_now voltage_now; do ln -s ../sc27xx-fgu/$x $R$W/battery/$x; done
+f $W/aw32257-charger/type USB; f $W/aw32257-charger/online 0; f $W/aw32257-charger/constant_charge_current 1860000
 f /sys/class/wakeup/w0/name wlan; f /sys/class/wakeup/w0/total_time_ms 1000; f /sys/class/wakeup/w1/name alarmtimer; f /sys/class/wakeup/w1/total_time_ms 500
 f /sys/class/net/wlan0/statistics/rx_packets 1000; f /proc/asound/card0/pcm0p/sub0/status closed
 f /sys/class/thermal/thermal_zone0/type soc-thmzone; f /sys/class/thermal/thermal_zone0/temp 90300
@@ -58,7 +61,7 @@ hasnt() { if grep -q -- "$2" "$1" 2>/dev/null; then fail=$((fail+1)); echo "FAIL
 
 $SH $S doctor > $T/doc
 has $T/doc "A55 is pinned" doctor; has $T/doc "GPU is pinned" doctor; has $T/doc "RAM clock is locked at 1866" doctor
-has $T/doc "Chip reads far hotter" doctor; has $T/doc "Run-Ahead" doctor; has $T/doc "performance_mode" doctor; has $T/doc "drawing 480 mA" doctor; has $T/doc "sc27xx-fgu: type=Battery online=1 voltage_now=4000000 current_now=-480000" doctor
+has $T/doc "Chip reads far hotter" doctor; has $T/doc "Run-Ahead" doctor; has $T/doc "performance_mode" doctor; has $T/doc "drawing 480 mA" doctor; has $T/doc "battery: type=Battery online=1 voltage_now=4000000 current_now=-480000" doctor
 
 # booted with the screen off, when GammaOS holds everything low
 app com.cocoon.fe; f $Q/policy0/scaling_governor powersave; f $D/userspace/set_freq 512; f /sys/class/backlight/sprd_backlight/brightness 0
@@ -171,7 +174,11 @@ $SH $S dump | sed -n '/^.events/,$p' > $T/ev; has $T/ev "off: clocks handed back
 app com.artifact.powerplan; f $W/sc27xx-fgu/current_now -200000; sleep 12; hasnt $T/calls "CHARGER_HIGH" "unplugged"
 f $W/usb/online 1; f $W/sc27xx-fgu/constant_charge_voltage 5050000; f $W/sc27xx-fgu/current_now 1500000; sleep 9
 has $PP_DATA/files/status "^input_mw=[67][0-9][0-9][0-9]$" "normal charger"; has $PP_DATA/files/status "^input_mv=5050$" "normal charger"; has $PP_DATA/files/status "^input_high=$" "normal charger"; hasnt $T/calls "CHARGER_HIGH" "normal charger"
-f $W/sc27xx-fgu/current_now 2400000; sleep 9
+# a real 5 V 2 A adapter: a busy moment before plugging in must not count on top of what the chip lets through
+f $W/usb/online 0; f $W/sc27xx-fgu/current_now -900000; sleep 26
+f $W/usb/online 1; f $W/sc27xx-fgu/constant_charge_voltage 4738000; f $W/sc27xx-fgu/voltage_now 4327000; f $W/sc27xx-fgu/current_now 1634000; sleep 9
+has $PP_DATA/files/status "^input_mw=8942$" "5 V 2 A adapter"; has $PP_DATA/files/status "^input_mv=4738$" "5 V 2 A adapter"; hasnt $T/calls "CHARGER_HIGH" "5 V 2 A adapter"
+f $W/sc27xx-fgu/voltage_now 4000000; f $W/aw32257-charger/constant_charge_current 2480000; f $W/sc27xx-fgu/current_now 2400000; sleep 9
 has $PP_DATA/files/status "^input_high=power$" "strong charger"; has $T/calls "am broadcast .*CHARGER_HIGH --es kind power --ei peak 1[01][0-9][0-9][0-9]$" "strong charger"
 f $W/sc27xx-fgu/current_now 500000; sleep 5; f $W/sc27xx-fgu/current_now 2400000; sleep 7; [ "$(grep -c CHARGER_HIGH $T/calls)" = 1 ] && pass=$((pass+1)) || bad "warned $(grep -c CHARGER_HIGH $T/calls) times in one go"
 f $W/usb/online 0; f $W/sc27xx-fgu/current_now -200000; sleep 6; has $PP_DATA/files/status "^input_high=$" "unplugged again"
