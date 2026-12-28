@@ -97,6 +97,12 @@ class StatusTest {
         assertTrue(Status.parse(box).events.isEmpty())
     }
 
+    @Check fun knowsWhenATestIsMeasuring() {
+        assertTrue(Status.parse("test=measuring core:mgba\n").measuring)
+        assertFalse(Status.parse("test=waiting for a game (on screen: pkg:com.cocoon.fe)\n").measuring)
+        assertFalse(Status.parse("test=\n").measuring)
+    }
+
     @Check fun knowsWhatIsPlaying() {
         assertNull(status.playing)
         val inGame = Status.parse(Demo.SAMPLE.replace("active=ui pkg:com.artifact.powerplan", "active=light core:mgba"))

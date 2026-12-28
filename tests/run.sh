@@ -112,6 +112,7 @@ f /proc/asound/card0/pcm0p/sub0/status closed; sleep 5; has $T/calls "svc wifi d
 f /proc/uptime "59000.00 1.0"; f $W/sc27xx-fgu/charge_now 1183200; f /sys/class/backlight/sprd_backlight/brightness 100; sleep 3
 has $PP_HOME/sleep.log "NOT reaching deep sleep" sleeplog2; has $PP_HOME/sleep.log "37.0 mA" sleeplog2
 
+mail() { echo "$*" > $PP_DATA/files/inbox/t; mv $PP_DATA/files/inbox/t $PP_DATA/files/inbox/$(date +%s%N).req; }
 # compare, while the daemon runs
 ( while [ ! -e $T/stop ]; do g=$(cat $R$Q/policy0/scaling_governor); o=$(cat $R$C/cpu6/online)
   x=$(cat $R$Q/policy0/scaling_max_freq); y=$(cat $R$Q/policy6/scaling_max_freq)
@@ -119,7 +120,11 @@ has $PP_HOME/sleep.log "NOT reaching deep sleep" sleeplog2; has $PP_HOME/sleep.l
   U=$((${U:-3000000}+20)); K=$((${K:-1000}+k)); echo "$((U/100)).$(printf %02d $((U%100))) 1.0" > $T/u2; mv $T/u2 $R/proc/uptime; th $K 200; FR=$((${FR:-0}+12-(k==20)*3)); echo $FR > $T/fr1; mv $T/fr1 $T/fr; echo -$c > $T/cn; mv $T/cn $R$W/sc27xx-fgu/current_now; sleep 0.2; done ) & SP=$!
 rm $R/proc/4242/maps; echo com.cocoon.fe > $T/fg; $SH $T/powerplan.sh compare; sleep 3; has $PP_HOME/powerplan.log "waiting for a game (on screen: pkg:com.cocoon.fe)" arm
 $SH $T/powerplan.sh compare | grep -q "Battery test: waiting" && pass=$((pass+1)) || { fail=$((fail+1)); echo "FAIL second press"; }
-core gambatte; app com.retroarch.aarch64; for i in $(seq 60); do [ -s $PP_HOME/compare.txt ] && break; sleep 1; done
+core gambatte; app com.retroarch.aarch64
+# the tile asks during the measurement: silence would make it say "Not running"
+for i in $(seq 80); do grep -q "^measuring" $PP_HOME/run/compare 2>/dev/null && break; sleep 0.5; done; rm -f $PP_DATA/files/status; mail dump; sleep 3
+has $PP_DATA/files/status "^running=1" "asked during a test"; has $PP_DATA/files/status "^test=measuring core:gambatte" "asked during a test"; [ -e $PP_HOME/run/paused ] && pass=$((pass+1)) || { fail=$((fail+1)); echo "FAIL asked too late, the test was over"; }
+for i in $(seq 60); do [ -s $PP_HOME/compare.txt ] && break; sleep 1; done
 has $PP_HOME/compare.txt "light    260 mA   7.3 h" own-copy; has $PP_HOME/compare.txt "Best for this game: light2" best; has $PP_HOME/learned "core:gambatte light2" learned; has $PP_HOME/powerplan.log "test: finished" stage; has $T/calls "am broadcast --include-stopped-packages -n com.artifact.powerplan/.EngineReceiver" "app told"
 has $PP_OUT/compare.txt "mid " compare; hasnt $PP_OUT/compare.txt WARNING compare
 sleep 3; is $Q/policy0/scaling_governor schedutil after-compare; is $C/cpu6/online 0 after-compare; is $Q/policy0/scaling_max_freq 2002000 learned-applied
@@ -131,7 +136,6 @@ has $PP_HOME/powerplan.log "test: stopped, the screen went off" abort; hasnt $PP
 core gambatte; app com.retroarch.aarch64; sleep 3; is $C/cpu6/online 0 after-abort
 touch $T/stop; wait $SP
 
-mail() { echo "$*" > $PP_DATA/files/inbox/t; mv $PP_DATA/files/inbox/t $PP_DATA/files/inbox/$(date +%s%N).req; }
 bad() { fail=$((fail+1)); echo "FAIL $*"; }
 # --- the app's mailbox, including requests that must be ignored
 app com.artifact.powerplan; sleep 3; has $PP_DATA/files/status "^running=1" status; has $PP_DATA/files/status "^mode=auto" status; has $PP_DATA/files/status "^\[test\]" status; has $PP_DATA/files/status "learned core:gambatte light2" status

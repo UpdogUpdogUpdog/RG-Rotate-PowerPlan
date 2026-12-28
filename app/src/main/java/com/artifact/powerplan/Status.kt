@@ -59,6 +59,8 @@ class Status(
     val percent get() = values["pct"]?.toIntOrNull() ?: 0
     val milliamps get() = values["ma"]?.toIntOrNull() ?: 0
     val testStage get() = values["test"].orEmpty()
+    /** A battery test is trying its settings right now, rather than waiting for a game. */
+    val measuring get() = testStage.startsWith("measuring ")
     val version get() = values["version"].orEmpty()
     val startsAtBoot get() = values["boot"] == "ok"
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The Quick Settings tile no longer goes grey and says "Not running" while a battery test is measuring. It says "Battery test running"
+
 ## 1.0.1
 
 - Quick Settings tile that shows whether power is being saved and with which setting, and turns it on or off

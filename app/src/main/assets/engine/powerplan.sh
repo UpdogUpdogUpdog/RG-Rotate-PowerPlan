@@ -549,7 +549,11 @@ daemon() {
       rm -f "${H:?}/run/paused" "${H:?}/run/compare"; : > "$H/run/retake"; log "test: ended unexpectedly"
     fi
     if [ -e "$H/run/retake" ] && [ ! -e "$H/run/paused" ]; then rm -f "${H:?}/run/retake"; ACTIVE=; LASTPIDS=x; LASTKEY=; fi
-    if [ -e "$H/run/paused" ]; then ACTIVE=; LASTPIDS=x; LASTKEY=; read_mail; sleep "$INTERVAL"; continue; fi
+    if [ -e "$H/run/paused" ]; then
+      # A battery test holds the clocks. Still answer, or the tile and the app take silence for "Not running".
+      ACTIVE=; LASTPIDS=x; LASTKEY=; MAILED=0; read_mail; [ "$MAILED" = 1 ] && write_status
+      sleep "$INTERVAL"; continue
+    fi
     MODE=auto; rd "$H/mode" && MODE=$_V
     if [ "$MODE" = off ]; then
       [ -n "$ACTIVE" ] && { restore; ACTIVE=; echo "off" > "$H/run/active"; log "off: clocks handed back"; }
